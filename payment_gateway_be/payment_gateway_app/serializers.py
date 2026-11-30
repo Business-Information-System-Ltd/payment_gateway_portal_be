@@ -1,5 +1,4 @@
 from rest_framework import serializers
-from django.db import models
 
 # Create your models here.
 from .models import (
