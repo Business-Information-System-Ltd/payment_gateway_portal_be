@@ -37,7 +37,7 @@ class AdminReadOnlyViewSet(viewsets.ReadOnlyModelViewSet):
 class AdminManagedViewSet(viewsets.ModelViewSet):
     permission_classes = [AllowAny]
     http_method_names = [
-        "get", "post", "put", "patch", "head", "options"
+        "get", "post", "delete","put", "patch", "head", "options"
     ]
 
 
