@@ -1,22 +1,20 @@
-from django.db import models
-
-# Create your models here.
-
-from django.db import models
-from django.contrib.auth.hashers import make_password, check_password
-from django.core.validators import MinValueValidator
 from decimal import Decimal
+
+from django.contrib.auth.hashers import check_password, make_password
+from django.core.validators import MinValueValidator
+from django.db import models
 
 
 class PasswordMixin:
-    """Password hashing for application-level user accounts."""
+    """
+    Password hashing for application-level user accounts.
+    """
 
     def set_password(self, raw_password):
         self.password_hash = make_password(raw_password)
 
     def check_password(self, raw_password):
         return check_password(raw_password, self.password_hash)
-
 
 
 class Gateway(models.Model):
@@ -27,22 +25,21 @@ class Gateway(models.Model):
 
     name = models.CharField(
         max_length=150,
-        unique=True
+        unique=True,
     )
 
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="active"
+        default="active",
     )
 
     created_at = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
     )
 
     def __str__(self):
         return self.name
-
 
 
 class GatewayAdmin(PasswordMixin, models.Model):
@@ -60,22 +57,36 @@ class GatewayAdmin(PasswordMixin, models.Model):
     gateway = models.ForeignKey(
         Gateway,
         on_delete=models.PROTECT,
-        related_name="admins"
+        related_name="admins",
     )
-    name = models.CharField(max_length=150)
-    email = models.EmailField(unique=True)
+
+    name = models.CharField(
+        max_length=150,
+    )
+
+    email = models.EmailField(
+        unique=True,
+    )
+
     role = models.CharField(
         max_length=30,
         choices=ROLE_CHOICES,
-        default="staff"
+        default="staff",
     )
+
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="active"
+        default="active",
     )
-    password_hash = models.CharField(max_length=255)
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    password_hash = models.CharField(
+        max_length=255,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return self.email
@@ -92,25 +103,49 @@ class Merchant(PasswordMixin, models.Model):
     gateway = models.ForeignKey(
         Gateway,
         on_delete=models.PROTECT,
-        related_name="merchants"
+        related_name="merchants",
     )
-    shop_name = models.CharField(max_length=200)
-    owner_name = models.CharField(max_length=150)
-    business_name = models.CharField(max_length=200)
-    email = models.EmailField(unique=True)
+
+    shop_name = models.CharField(
+        max_length=200,
+    )
+
+    owner_name = models.CharField(
+        max_length=150,
+    )
+
+    business_name = models.CharField(
+        max_length=200,
+    )
+
+    email = models.EmailField(
+        unique=True,
+    )
+
     address = models.TextField()
-    phone = models.CharField(max_length=30)
+
+    phone = models.CharField(
+        max_length=30,
+    )
+
     company_registration_no = models.CharField(
         max_length=100,
-        unique=True
+        unique=True,
     )
+
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="pending"
+        default="pending",
     )
-    password_hash = models.CharField(max_length=255)
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    password_hash = models.CharField(
+        max_length=255,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return self.shop_name
@@ -120,25 +155,49 @@ class Customer(PasswordMixin, models.Model):
     merchant = models.ForeignKey(
         Merchant,
         on_delete=models.PROTECT,
-        related_name="customers"
+        related_name="customers",
     )
-    name = models.CharField(max_length=150)
-    phone = models.CharField(max_length=30)
+
+    name = models.CharField(
+        max_length=150,
+    )
+
+    phone = models.CharField(
+        max_length=30,
+    )
+
     email = models.EmailField()
-    username = models.CharField(max_length=100, unique=True)
-    password_hash = models.CharField(max_length=255)
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    username = models.CharField(
+        max_length=100,
+        unique=True,
+    )
+
+    password_hash = models.CharField(
+        max_length=255,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return self.username
 
 
 class Bank(models.Model):
-    bank_name = models.CharField(max_length=150, unique=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    bank_name = models.CharField(
+        max_length=150,
+        unique=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return self.bank_name
+
 
 
 class MerchantBankAccount(models.Model):
@@ -152,41 +211,63 @@ class MerchantBankAccount(models.Model):
     merchant = models.ForeignKey(
         Merchant,
         on_delete=models.PROTECT,
-        related_name="bank_accounts"
+        related_name="bank_accounts",
     )
+
     bank = models.ForeignKey(
         Bank,
         on_delete=models.PROTECT,
-        related_name="merchant_accounts"
+        related_name="merchant_accounts",
     )
+
     account_name = models.CharField(max_length=150)
+
     account_number = models.CharField(max_length=100)
-    currency = models.CharField(max_length=10, default="MMK")
+
+    # Encrypted bank credentials
+    credential_encrypted = models.TextField()
+
+    currency = models.CharField(
+        max_length=10,
+        default="MMK",
+    )
+
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="pending"
+        default="pending",
     )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.merchant.shop_name} - {self.bank.bank_name}"
 
-
 class GatewayBankAccount(models.Model):
     gateway = models.ForeignKey(
         Gateway,
         on_delete=models.PROTECT,
-        related_name="bank_accounts"
+        related_name="bank_accounts",
     )
+
     bank = models.ForeignKey(
         Bank,
         on_delete=models.PROTECT,
-        related_name="gateway_accounts"
+        related_name="gateway_accounts",
     )
-    account_number = models.CharField(max_length=100)
-    currency = models.CharField(max_length=10, default="MMK")
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    account_number = models.CharField(
+        max_length=100,
+    )
+
+    currency = models.CharField(
+        max_length=10,
+        default="MMK",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return f"{self.gateway.name} - {self.bank.bank_name}"
@@ -198,13 +279,20 @@ class PaymentMethod(models.Model):
         ("inactive", "Inactive"),
     ]
 
-    method_name = models.CharField(max_length=100, unique=True)
+    method_name = models.CharField(
+        max_length=100,
+        unique=True,
+    )
+
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="active"
+        default="active",
     )
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return self.method_name
@@ -221,25 +309,37 @@ class CustomerOrder(models.Model):
     customer = models.ForeignKey(
         Customer,
         on_delete=models.PROTECT,
-        related_name="orders"
+        related_name="orders",
     )
+
     merchant = models.ForeignKey(
         Merchant,
         on_delete=models.PROTECT,
-        related_name="orders"
+        related_name="orders",
     )
+
     total_amount = models.DecimalField(
         max_digits=15,
         decimal_places=2,
-        validators=[MinValueValidator(Decimal("0.01"))]
+        validators=[
+            MinValueValidator(Decimal("0.01"))
+        ],
     )
-    currency = models.CharField(max_length=10, default="MMK")
+
+    currency = models.CharField(
+        max_length=10,
+        default="MMK",
+    )
+
     order_status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="pending"
+        default="pending",
     )
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return f"Order #{self.id}"
@@ -249,21 +349,33 @@ class OrderItem(models.Model):
     order = models.ForeignKey(
         CustomerOrder,
         on_delete=models.CASCADE,
-        related_name="items"
+        related_name="items",
     )
-    item_name = models.CharField(max_length=200)
+
+    item_name = models.CharField(
+        max_length=200,
+    )
+
     quantity = models.PositiveIntegerField(
-        validators=[MinValueValidator(1)]
+        validators=[
+            MinValueValidator(1)
+        ],
     )
+
     unit_price = models.DecimalField(
         max_digits=15,
         decimal_places=2,
-        validators=[MinValueValidator(Decimal("0.01"))]
+        validators=[
+            MinValueValidator(Decimal("0.01"))
+        ],
     )
+
     sub_total = models.DecimalField(
         max_digits=15,
         decimal_places=2,
-        validators=[MinValueValidator(Decimal("0.01"))]
+        validators=[
+            MinValueValidator(Decimal("0.01"))
+        ],
     )
 
     def save(self, *args, **kwargs):
@@ -287,34 +399,56 @@ class Payment(models.Model):
     order = models.ForeignKey(
         CustomerOrder,
         on_delete=models.PROTECT,
-        related_name="payments"
+        related_name="payments",
     )
+
     method = models.ForeignKey(
         PaymentMethod,
         on_delete=models.PROTECT,
-        related_name="payments"
+        related_name="payments",
     )
-    amount = models.DecimalField(max_digits=15, decimal_places=2)
-    currency = models.CharField(max_length=10, default="MMK")
+
+    amount = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+    )
+
+    currency = models.CharField(
+        max_length=10,
+        default="MMK",
+    )
+
     payment_status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="pending"
+        default="pending",
     )
-    settlement_payment = models.BooleanField(default=False)
-    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    settlement_payment = models.BooleanField(
+        default=False,
+    )
+
+    confirmed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
     provider_reference = models.CharField(
         max_length=200,
         blank=True,
-        null=True
+        null=True,
     )
+
     idempotency_key = models.CharField(
         max_length=100,
         unique=True,
         null=True,
-        blank=True
+        blank=True,
     )
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return f"Payment #{self.id}"
@@ -336,29 +470,37 @@ class Transaction(models.Model):
     payment = models.ForeignKey(
         Payment,
         on_delete=models.PROTECT,
-        related_name="transactions"
+        related_name="transactions",
     )
+
     bank = models.ForeignKey(
         Bank,
         on_delete=models.PROTECT,
-        related_name="transactions"
+        related_name="transactions",
     )
+
     transaction_type = models.CharField(
         max_length=20,
         choices=TYPE_CHOICES,
-        default="payment"
+        default="payment",
     )
+
     transaction_status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="pending"
+        default="pending",
     )
+
     transaction_date = models.DateTimeField()
+
     transaction_ref = models.CharField(
         max_length=200,
-        unique=True
+        unique=True,
     )
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return self.transaction_ref
@@ -375,20 +517,30 @@ class Refund(models.Model):
     payment = models.ForeignKey(
         Payment,
         on_delete=models.PROTECT,
-        related_name="refunds"
+        related_name="refunds",
     )
+
     refund_amount = models.DecimalField(
         max_digits=15,
         decimal_places=2,
-        validators=[MinValueValidator(Decimal("0.01"))]
+        validators=[
+            MinValueValidator(Decimal("0.01"))
+        ],
     )
-    refund_text = models.TextField(blank=True)
+
+    refund_text = models.TextField(
+        blank=True,
+    )
+
     refund_status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="pending"
+        default="pending",
     )
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return f"Refund #{self.id}"
@@ -402,15 +554,23 @@ class Fee(models.Model):
 
     fee_type = models.CharField(
         max_length=20,
-        choices=TYPE_CHOICES
+        choices=TYPE_CHOICES,
     )
+
     fee_rate = models.DecimalField(
         max_digits=10,
-        decimal_places=4
+        decimal_places=4,
     )
+
     effective_date = models.DateField()
-    is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    is_active = models.BooleanField(
+        default=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return f"{self.fee_type} - {self.fee_rate}"
@@ -427,26 +587,53 @@ class Payout(models.Model):
     merchant = models.ForeignKey(
         Merchant,
         on_delete=models.PROTECT,
-        related_name="payouts"
+        related_name="payouts",
     )
+
     merchant_account = models.ForeignKey(
         MerchantBankAccount,
         on_delete=models.PROTECT,
-        related_name="payouts"
+        related_name="payouts",
     )
+
     period_start = models.DateField()
+
     period_end = models.DateField()
-    gross_amount = models.DecimalField(max_digits=15, decimal_places=2)
-    deduction = models.DecimalField(max_digits=15, decimal_places=2)
-    net_amount = models.DecimalField(max_digits=15, decimal_places=2)
+
+    gross_amount = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+    )
+
+    deduction = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+    )
+
+    net_amount = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+    )
+
     payout_status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="pending"
+        default="pending",
     )
-    bank_ref = models.CharField(max_length=200, blank=True)
-    paid_at = models.DateTimeField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    bank_ref = models.CharField(
+        max_length=200,
+        blank=True,
+    )
+
+    paid_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return f"Payout #{self.id}"
@@ -464,28 +651,60 @@ class Settlement(models.Model):
     merchant_account = models.ForeignKey(
         MerchantBankAccount,
         on_delete=models.PROTECT,
-        related_name="settlements"
+        related_name="settlements",
     )
+
     admin = models.ForeignKey(
         GatewayAdmin,
         on_delete=models.PROTECT,
         related_name="settlements",
         null=True,
-        blank=True
+        blank=True,
     )
-    total_order_count = models.PositiveIntegerField(default=0)
-    total_amount = models.DecimalField(max_digits=15, decimal_places=2)
-    total_fee_amount = models.DecimalField(max_digits=15, decimal_places=2)
-    payout_amount = models.DecimalField(max_digits=15, decimal_places=2)
-    scheduled_date = models.DateField(null=True, blank=True)
-    settlement_date = models.DateField(null=True, blank=True)
+
+    total_order_count = models.PositiveIntegerField(
+        default=0,
+    )
+
+    total_amount = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+    )
+
+    total_fee_amount = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+    )
+
+    payout_amount = models.DecimalField(
+        max_digits=15,
+        decimal_places=2,
+    )
+
+    scheduled_date = models.DateField(
+        null=True,
+        blank=True,
+    )
+
+    settlement_date = models.DateField(
+        null=True,
+        blank=True,
+    )
+
     settlement_status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="pending"
+        default="pending",
     )
-    transferred_at = models.DateTimeField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+
+    transferred_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
 
     def __str__(self):
         return f"Settlement #{self.id}"

@@ -1,9 +1,20 @@
 
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+ENV_FILE = BASE_DIR / "payment_gateway_be" / ".env"
+
+print("ENV PATH:", ENV_FILE)
+print("ENV EXISTS:", ENV_FILE.exists())
+
+load_dotenv(ENV_FILE, override=True)
+
+FERNET_ENCRYPTION_KEY = os.getenv("FERNET_ENCRYPTION_KEY")
+
+print("FERNET KEY LOADED:", bool(FERNET_ENCRYPTION_KEY))
 SECRET_KEY = os.getenv(
     "DJANGO_SECRET_KEY",
     "replace-this-with-a-secure-secret-key"
@@ -151,7 +162,7 @@ REST_FRAMEWORK = {
 
 CORS_ALLOWED_ORIGINS = os.getenv(
     "CORS_ALLOWED_ORIGINS",
-    "http://localhost:3000,http://127.0.0.1:3000"
+    "http://localhost:8000,http://127.0.0.1:8000"
 ).split(",")
 
 
@@ -162,5 +173,5 @@ CSRF_TRUSTED_ORIGINS = os.getenv(
     "http://localhost:3000"
 ).split(",")
 
-
+FERNET_ENCRYPTION_KEY = os.getenv("FERNET_ENCRYPTION_KEY")
 APPEND_SLASH = True

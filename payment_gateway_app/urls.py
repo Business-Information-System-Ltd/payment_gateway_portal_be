@@ -53,6 +53,6 @@ router.register("settlements", SettlementViewSet)
 
 urlpatterns = [
     path("", include(router.urls)),
-    path("create-payment/", CreatePaymentAPIView.as_view()),
-    path("health/", HealthCheckAPIView.as_view()),
+    # path("create-payment/", CreatePaymentAPIView.as_view()),
+    # path("health/", HealthCheckAPIView.as_view()),
 ]

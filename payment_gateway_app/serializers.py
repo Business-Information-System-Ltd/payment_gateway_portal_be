@@ -71,34 +71,132 @@ class GatewaySerializer(serializers.ModelSerializer):
         return value
 
 
-class GatewayAdminSerializer(
-    HashedPasswordSerializerMixin,
-    serializers.ModelSerializer
-):
+from rest_framework import serializers
+from .models import GatewayAdmin
+
+class GatewayAdminSerializer(serializers.ModelSerializer):
+
+    password = serializers.CharField(
+        write_only=True,
+        required=False,
+        min_length=8
+    )
+
     class Meta:
         model = GatewayAdmin
+
         fields = [
-            "id", "gateway", "name", "email",
-            "role", "status", "password", "created_at"
+            "id",
+            "gateway",
+            "name",
+            "email",
+            "role",
+            "status",
+            "password",
+            "created_at",
         ]
-        read_only_fields = ["id", "created_at"]
+
+        read_only_fields = [
+            "id",
+            "created_at",
+        ]
+
+    def create(self, validated_data):
+        password = validated_data.pop("password", None)
+
+        if not password:
+            raise serializers.ValidationError({
+                "password": "Password is required."
+            })
+
+        admin = GatewayAdmin(**validated_data)
+
+        # Hash password before saving
+        admin.set_password(password)
+
+        admin.save()
+
+        return admin
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop("password", None)
+
+        # Update other fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        # Update password only if provided
+        if password:
+            instance.set_password(password)
+
+        instance.save()
+
+        return instance
 
 
-class MerchantSerializer(
-    HashedPasswordSerializerMixin,
-    serializers.ModelSerializer
-):
+
+
+
+from rest_framework import serializers
+from .models import Merchant
+
+class MerchantSerializer(serializers.ModelSerializer):
+
+    password = serializers.CharField(
+        write_only=True,
+        required=False,
+        min_length=8
+    )
+
     class Meta:
         model = Merchant
+
         fields = [
-            "id", "gateway", "shop_name", "owner_name",
-            "business_name", "email", "address",
-            "phone", "company_registration_no",
-            "status", "password", "created_at"
+            "id",
+            "gateway",
+            "shop_name",
+            "owner_name",
+            "business_name",
+            "email",
+            "address",
+            "phone",
+            "company_registration_no",
+            "status",
+            "password",
+            "created_at",
         ]
-        read_only_fields = ["id", "status", "created_at"]
 
+        read_only_fields = [
+            "id",
+            "created_at",
+        ]
 
+    def create(self, validated_data):
+        password = validated_data.pop("password", None)
+
+        if not password:
+            raise serializers.ValidationError({
+                "password": "Password is required."
+            })
+
+        merchant = Merchant(**validated_data)
+        merchant.set_password(password)
+        merchant.save()
+
+        return merchant
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop("password", None)
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        if password:
+            instance.set_password(password)
+
+        instance.save()
+
+        return instance
 class CustomerSerializer(
     HashedPasswordSerializerMixin,
     serializers.ModelSerializer
@@ -119,26 +217,57 @@ class BankSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at"]
 
 
+
+from rest_framework import serializers
+from .models import MerchantBankAccount
+from .encryption import encrypt_credential
 class MerchantBankAccountSerializer(serializers.ModelSerializer):
+
     account_number = serializers.CharField(write_only=True)
+
+    credential = serializers.CharField(
+        write_only=True,
+        required=True
+    )
+
     account_number_masked = serializers.SerializerMethodField()
 
     class Meta:
         model = MerchantBankAccount
+
         fields = [
-            "id", "merchant", "bank", "account_name",
-            "account_number", "account_number_masked",
-            "currency", "status", "created_at"
+            "id",
+            "merchant",
+            "bank",
+            "account_name",
+            "account_number",
+            "account_number_masked",
+            "credential",
+            "currency",
+            "status",
+            "created_at",
         ]
+
         read_only_fields = ["id", "created_at"]
+
+    def create(self, validated_data):
+
+        credential = validated_data.pop("credential")
+
+        # Encrypt credential before saving
+        validated_data["credential_encrypted"] = encrypt_credential(
+            credential
+        )
+
+        return MerchantBankAccount.objects.create(
+            **validated_data
+        )
 
     def get_account_number_masked(self, obj):
         return (
             f"•••• {obj.account_number[-4:]}"
             if obj.account_number else ""
         )
-
-
 class GatewayBankAccountSerializer(serializers.ModelSerializer):
     account_number = serializers.CharField(write_only=True)
     account_number_masked = serializers.SerializerMethodField()
