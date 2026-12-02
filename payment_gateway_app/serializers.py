@@ -3,6 +3,20 @@ from rest_framework import serializers
 from django.db import transaction
 from decimal import Decimal
 
+from rest_framework import serializers
+from .models import GatewayAdmin
+
+
+from rest_framework import serializers
+from .models import Merchant
+
+from rest_framework import serializers
+from .models import MerchantBankAccount
+from .encryption import encrypt_credential
+from rest_framework import serializers
+from .models import Fee
+
+
 from .models import (
     Bank, Customer, CustomerOrder, Fee, Gateway,
     GatewayAdmin, GatewayBankAccount, Merchant,
@@ -35,11 +49,6 @@ class HashedPasswordSerializerMixin:
 
         return instance
 
-
-
-
-
-
 class GatewaySerializer(serializers.ModelSerializer):
 
     class Meta:
@@ -71,8 +80,6 @@ class GatewaySerializer(serializers.ModelSerializer):
         return value
 
 
-from rest_framework import serializers
-from .models import GatewayAdmin
 
 class GatewayAdminSerializer(serializers.ModelSerializer):
 
@@ -133,12 +140,6 @@ class GatewayAdminSerializer(serializers.ModelSerializer):
 
         return instance
 
-
-
-
-
-from rest_framework import serializers
-from .models import Merchant
 
 class MerchantSerializer(serializers.ModelSerializer):
 
@@ -216,11 +217,6 @@ class BankSerializer(serializers.ModelSerializer):
         fields = ["id", "bank_name", "created_at"]
         read_only_fields = ["id", "created_at"]
 
-
-
-from rest_framework import serializers
-from .models import MerchantBankAccount
-from .encryption import encrypt_credential
 class MerchantBankAccountSerializer(serializers.ModelSerializer):
 
     account_number = serializers.CharField(write_only=True)
@@ -352,13 +348,24 @@ class RefundSerializer(serializers.ModelSerializer):
 
 
 class FeeSerializer(serializers.ModelSerializer):
+    effective_date = serializers.SerializerMethodField()
+
     class Meta:
         model = Fee
         fields = [
-            "id", "fee_type", "fee_rate",
-            "effective_date", "is_active", "created_at"
+            "id",
+            "fee_type",
+            "fee_rate",
+            "effective_date",
+            "is_active",
+            "created_at",
         ]
         read_only_fields = ["id", "created_at"]
+
+    def get_effective_date(self, obj):
+        if obj.effective_date:
+            return obj.effective_date.date()
+        return None
 
     def validate_fee_rate(self, value):
         if value < 0:
@@ -366,13 +373,15 @@ class FeeSerializer(serializers.ModelSerializer):
                 "Fee rate cannot be negative."
             )
 
-        if self.initial_data.get("fee_type") == "percentage" and value > 100:
+        if (
+            self.initial_data.get("fee_type") == "percentage"
+            and value > 100
+        ):
             raise serializers.ValidationError(
                 "Percentage fee cannot exceed 100."
             )
 
         return value
-
 
 class PayoutSerializer(serializers.ModelSerializer):
     class Meta:

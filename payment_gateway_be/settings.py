@@ -172,6 +172,5 @@ CSRF_TRUSTED_ORIGINS = os.getenv(
     "CSRF_TRUSTED_ORIGINS",
     "http://localhost:3000"
 ).split(",")
-
-FERNET_ENCRYPTION_KEY = os.getenv("FERNET_ENCRYPTION_KEY")
 APPEND_SLASH = True
+
