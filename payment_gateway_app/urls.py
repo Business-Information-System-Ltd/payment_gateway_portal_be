@@ -5,6 +5,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     BankViewSet,
     CustomerOrderViewSet,
+    CustomerSignupAPIView,
     CustomerViewSet,
     FeeViewSet,
     GatewayAdminViewSet,
@@ -55,4 +56,9 @@ urlpatterns = [
     path("", include(router.urls)),
     # path("create-payment/", CreatePaymentAPIView.as_view()),
     # path("health/", HealthCheckAPIView.as_view()),
+]
+
+urlpatterns = [
+    path("customers/signup/", CustomerSignupAPIView.as_view()),
+    path("", include(router.urls)),
 ]

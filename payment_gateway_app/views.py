@@ -9,6 +9,8 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser, AllowAny
 from rest_framework.views import APIView
 from django.db import transaction
+from rest_framework import generics, permissions
+
 
 from .models import (
     Bank, Customer, CustomerOrder, Fee, Gateway,
@@ -60,7 +62,11 @@ class CustomerViewSet(AdminReadOnlyViewSet):
     queryset = Customer.objects.select_related("merchant").all()
     serializer_class = CustomerSerializer
 
-
+class CustomerSignupAPIView(generics.CreateAPIView):
+    queryset = Customer.objects.all()
+    serializer_class = CustomerSerializer
+    permission_classes = [permissions.AllowAny]
+    
 class BankViewSet(AdminManagedViewSet):
     queryset = Bank.objects.all()
     serializer_class = BankSerializer
@@ -154,6 +160,10 @@ class CreatePaymentAPIView(APIView):
             status=status.HTTP_201_CREATED
         )
 
+class CustomerSignupAPIView(generics.CreateAPIView):
+    queryset = Customer.objects.all()
+    serializer_class = CustomerSerializer
+    permission_classes = [permissions.AllowAny]
 
 class HealthCheckAPIView(APIView):
     permission_classes = [AllowAny]

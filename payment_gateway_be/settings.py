@@ -172,6 +172,12 @@ CSRF_TRUSTED_ORIGINS = os.getenv(
     "CSRF_TRUSTED_ORIGINS",
     "http://localhost:3000"
 ).split(",")
-
-FERNET_ENCRYPTION_KEY = os.getenv("FERNET_ENCRYPTION_KEY")
 APPEND_SLASH = True
+
+
+STATIC_URL = 'static/'
+CORS_ORIGIN_ALLOW_ALL = True
+CORS_ALLOW_CREDENTIALS  = True
+CORS_ALLOWED_ORIGINS =[
+    "http://localhost:51806",
+]
