@@ -30,7 +30,7 @@ from .encryption import encrypt_credential
 # PASSWORD MIXIN
 # ============================================================
 
-class HashedPasswordSerializerMixin:
+class HashedPasswordSerializerMixin(serializers.Serializer):
     password = serializers.CharField(
         write_only=True,
         min_length=12,

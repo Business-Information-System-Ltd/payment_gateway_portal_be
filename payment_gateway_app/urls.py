@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     BankViewSet,
     CustomerOrderViewSet,
+    CustomerSignupAPIView,
     CustomerViewSet,
     CustomerSignupAPIView,
     CustomerLoginAPIView,

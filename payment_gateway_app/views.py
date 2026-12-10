@@ -1,13 +1,10 @@
-from .serializers import (
-    # Keep your existing imports.
-    MerchantRegistrationSerializer,
-)
 from django.core.serializers import python
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser, AllowAny
 from rest_framework.views import APIView
+from rest_framework import generics, permissions
 
 from django.core import signing
 
@@ -81,34 +78,20 @@ class GatewayAdminViewSet(AdminManagedViewSet):
     serializer_class = GatewayAdminSerializer
 
 
-
 class MerchantViewSet(AdminManagedViewSet):
-
-    queryset = Merchant.objects.select_related(
-        "gateway"
-    ).all().order_by("-created_at")
-
+    queryset = Merchant.objects.select_related("gateway").all()
     serializer_class = MerchantSerializer
-
-    def get_permissions(self):
-        if self.action == "create":
-            return [AllowAny()]
-
-        return [IsAdminUser()]
-
-    def get_serializer_class(self):
-        if self.action == "create":
-            return MerchantRegistrationSerializer
-
-        return MerchantSerializer
-
 
 
 class CustomerViewSet(AdminReadOnlyViewSet):
     queryset = Customer.objects.select_related("merchant").all()
     serializer_class = CustomerSerializer
 
-
+class CustomerSignupAPIView(generics.CreateAPIView):
+    queryset = Customer.objects.all()
+    serializer_class = CustomerSerializer
+    permission_classes = [permissions.AllowAny]
+    
 class BankViewSet(AdminManagedViewSet):
     queryset = Bank.objects.all()
     serializer_class = BankSerializer
