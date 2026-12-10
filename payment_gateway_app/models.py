@@ -156,6 +156,8 @@ class Customer(PasswordMixin, models.Model):
         Merchant,
         on_delete=models.PROTECT,
         related_name="customers",
+        null=True,
+        blank=True,
     )
 
     name = models.CharField(
@@ -166,11 +168,18 @@ class Customer(PasswordMixin, models.Model):
         max_length=30,
     )
 
-    email = models.EmailField()
+    email = models.EmailField(
+        unique=True,
+    )
 
     username = models.CharField(
         max_length=100,
         unique=True,
+    )
+
+    address = models.TextField(
+        blank=True,
+        default="",
     )
 
     password_hash = models.CharField(
@@ -183,7 +192,6 @@ class Customer(PasswordMixin, models.Model):
 
     def __str__(self):
         return self.username
-
 
 class Bank(models.Model):
     bank_name = models.CharField(

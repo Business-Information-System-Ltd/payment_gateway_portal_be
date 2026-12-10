@@ -1,34 +1,52 @@
-
-from django.shortcuts import render
-
-# Create your views here.
-
+from django.core.serializers import python
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser, AllowAny
 from rest_framework.views import APIView
-from django.db import transaction
 from rest_framework import generics, permissions
 
+from django.core import signing
 
 from .models import (
-    Bank, Customer, CustomerOrder, Fee, Gateway,
-    GatewayAdmin, GatewayBankAccount, Merchant,
-    MerchantBankAccount, OrderItem, Payment,
-    PaymentMethod, Payout, Refund, Settlement, Transaction
+    Bank,
+    Customer,
+    CustomerOrder,
+    Fee,
+    Gateway,
+    GatewayAdmin,
+    GatewayBankAccount,
+    Merchant,
+    MerchantBankAccount,
+    OrderItem,
+    Payment,
+    PaymentMethod,
+    Payout,
+    Refund,
+    Settlement,
+    Transaction,
 )
 
 from .serializers import (
-    BankSerializer, CustomerOrderSerializer,
-    CustomerSerializer, FeeSerializer,
-    GatewayAdminSerializer, GatewayBankAccountSerializer,
-    GatewaySerializer, MerchantBankAccountSerializer,
-    MerchantSerializer, OrderItemSerializer,
-    PaymentMethodSerializer, PaymentSerializer,
-    PayoutSerializer, RefundSerializer,
-    SettlementSerializer, TransactionSerializer,
-    PaymentCreateSerializer
+    BankSerializer,
+    CustomerOrderSerializer,
+    CustomerSerializer,
+    CustomerSignupSerializer,
+    CustomerLoginSerializer,
+    FeeSerializer,
+    GatewayAdminSerializer,
+    GatewayBankAccountSerializer,
+    GatewaySerializer,
+    MerchantBankAccountSerializer,
+    MerchantSerializer,
+    OrderItemSerializer,
+    PaymentMethodSerializer,
+    PaymentSerializer,
+    PayoutSerializer,
+    RefundSerializer,
+    SettlementSerializer,
+    TransactionSerializer,
+    PaymentCreateSerializer,
 )
 
 
@@ -38,8 +56,15 @@ class AdminReadOnlyViewSet(viewsets.ReadOnlyModelViewSet):
 
 class AdminManagedViewSet(viewsets.ModelViewSet):
     permission_classes = [AllowAny]
+
     http_method_names = [
-        "get", "post", "delete","put", "patch", "head", "options"
+        "get",
+        "post",
+        "delete",
+        "put",
+        "patch",
+        "head",
+        "options",
     ]
 
 
@@ -74,14 +99,16 @@ class BankViewSet(AdminManagedViewSet):
 
 class MerchantBankAccountViewSet(AdminManagedViewSet):
     queryset = MerchantBankAccount.objects.select_related(
-        "merchant", "bank"
+        "merchant",
+        "bank",
     )
     serializer_class = MerchantBankAccountSerializer
 
 
 class GatewayBankAccountViewSet(AdminManagedViewSet):
     queryset = GatewayBankAccount.objects.select_related(
-        "gateway", "bank"
+        "gateway",
+        "bank",
     )
     serializer_class = GatewayBankAccountSerializer
 
@@ -92,9 +119,14 @@ class PaymentMethodViewSet(AdminManagedViewSet):
 
 
 class CustomerOrderViewSet(AdminReadOnlyViewSet):
-    queryset = CustomerOrder.objects.select_related(
-        "customer", "merchant"
-    ).prefetch_related("items").order_by("-created_at")
+    queryset = (
+        CustomerOrder.objects.select_related(
+            "customer",
+            "merchant",
+        )
+        .prefetch_related("items")
+        .order_by("-created_at")
+    )
     serializer_class = CustomerOrderSerializer
 
 
@@ -104,23 +136,32 @@ class OrderItemViewSet(AdminReadOnlyViewSet):
 
 
 class PaymentViewSet(AdminReadOnlyViewSet):
-    queryset = Payment.objects.select_related(
-        "order", "method"
-    ).order_by("-created_at")
+    queryset = (
+        Payment.objects.select_related(
+            "order",
+            "method",
+        )
+        .order_by("-created_at")
+    )
     serializer_class = PaymentSerializer
 
 
 class TransactionViewSet(AdminReadOnlyViewSet):
-    queryset = Transaction.objects.select_related(
-        "payment", "bank"
-    ).order_by("-transaction_date")
+    queryset = (
+        Transaction.objects.select_related(
+            "payment",
+            "bank",
+        )
+        .order_by("-transaction_date")
+    )
     serializer_class = TransactionSerializer
 
 
 class RefundViewSet(AdminReadOnlyViewSet):
-    queryset = Refund.objects.select_related(
-        "payment"
-    ).order_by("-created_at")
+    queryset = (
+        Refund.objects.select_related("payment")
+        .order_by("-created_at")
+    )
     serializer_class = RefundSerializer
 
 
@@ -130,19 +171,27 @@ class FeeViewSet(AdminManagedViewSet):
 
 
 class PayoutViewSet(AdminReadOnlyViewSet):
-    queryset = Payout.objects.select_related(
-        "merchant", "merchant_account", "merchant_account__bank"
-    ).order_by("-created_at")
+    queryset = (
+        Payout.objects.select_related(
+            "merchant",
+            "merchant_account",
+            "merchant_account__bank",
+        )
+        .order_by("-created_at")
+    )
     serializer_class = PayoutSerializer
 
 
 class SettlementViewSet(AdminReadOnlyViewSet):
-    queryset = Settlement.objects.select_related(
-        "merchant_account",
-        "merchant_account__merchant",
-        "merchant_account__bank",
-        "admin"
-    ).order_by("-created_at")
+    queryset = (
+        Settlement.objects.select_related(
+            "merchant_account",
+            "merchant_account__merchant",
+            "merchant_account__bank",
+            "admin",
+        )
+        .order_by("-created_at")
+    )
     serializer_class = SettlementSerializer
 
 
@@ -157,13 +206,9 @@ class CreatePaymentAPIView(APIView):
 
         return Response(
             PaymentSerializer(payment).data,
-            status=status.HTTP_201_CREATED
+            status=status.HTTP_201_CREATED,
         )
 
-class CustomerSignupAPIView(generics.CreateAPIView):
-    queryset = Customer.objects.all()
-    serializer_class = CustomerSerializer
-    permission_classes = [permissions.AllowAny]
 
 class HealthCheckAPIView(APIView):
     permission_classes = [AllowAny]
@@ -171,5 +216,107 @@ class HealthCheckAPIView(APIView):
     def get(self, request):
         return Response({
             "status": "success",
-            "message": "Payment Gateway Backend is running."
+            "message": "Payment Gateway Backend is running.",
         })
+
+
+def create_customer_token(customer):
+    data = {
+        "customer_id": customer.id,
+        "type": "customer",
+    }
+
+    return signing.dumps(
+        data,
+        salt="customer-auth",
+    )
+
+
+
+def create_customer_token(customer):
+
+    data = {
+        "customer_id": customer.id,
+        "type": "customer",
+    }
+
+    return signing.dumps(
+        data,
+        salt="customer-auth",
+    )
+
+
+class CustomerSignupAPIView(APIView):
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+
+        serializer = CustomerSignupSerializer(
+            data=request.data
+        )
+
+        serializer.is_valid(
+            raise_exception=True
+        )
+
+        customer = serializer.save()
+
+        token = create_customer_token(customer)
+
+        return Response(
+            {
+                "message": "Account created successfully.",
+
+                "token": token,
+
+                "customer": {
+                    "id": customer.id,
+                    "name": customer.name,
+                    "email": customer.email,
+                    "phone": customer.phone,
+                    "address": customer.address,
+                    "username": customer.username,
+                },
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class CustomerLoginAPIView(APIView):
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+
+        serializer = CustomerLoginSerializer(
+            data=request.data
+        )
+
+        serializer.is_valid(
+            raise_exception=True
+        )
+
+        customer = serializer.validated_data[
+            "customer"
+        ]
+
+        token = create_customer_token(customer)
+
+        return Response(
+            {
+                "message": "Login successful.",
+
+                "token": token,
+
+                "customer": {
+                    "id": customer.id,
+                    "name": customer.name,
+                    "email": customer.email,
+                    "phone": customer.phone,
+                    "address": customer.address,
+                    "username": customer.username,
+                },
+            },
+            status=status.HTTP_200_OK,
+        )

@@ -1,29 +1,34 @@
-
-from rest_framework import serializers
-from django.db import transaction
 from decimal import Decimal
 
-from rest_framework import serializers
-from .models import GatewayAdmin
-
+from django.db import transaction
 
 from rest_framework import serializers
-from .models import Merchant
-
-from rest_framework import serializers
-from .models import MerchantBankAccount
-from .encryption import encrypt_credential
-from rest_framework import serializers
-from .models import Fee
-
 
 from .models import (
-    Bank, Customer, CustomerOrder, Fee, Gateway,
-    GatewayAdmin, GatewayBankAccount, Merchant,
-    MerchantBankAccount, OrderItem, Payment,
-    PaymentMethod, Payout, Refund, Settlement, Transaction
+    Bank,
+    Customer,
+    CustomerOrder,
+    Fee,
+    Gateway,
+    GatewayAdmin,
+    GatewayBankAccount,
+    Merchant,
+    MerchantBankAccount,
+    OrderItem,
+    Payment,
+    PaymentMethod,
+    Payout,
+    Refund,
+    Settlement,
+    Transaction,
 )
 
+from .encryption import encrypt_credential
+
+
+# ============================================================
+# PASSWORD MIXIN
+# ============================================================
 
 class HashedPasswordSerializerMixin(serializers.Serializer):
     password = serializers.CharField(
@@ -34,20 +39,32 @@ class HashedPasswordSerializerMixin(serializers.Serializer):
 
     def create(self, validated_data):
         password = validated_data.pop("password")
+
         instance = super().create(validated_data)
+
         instance.set_password(password)
         instance.save(update_fields=["password_hash"])
+
         return instance
 
     def update(self, instance, validated_data):
         password = validated_data.pop("password", None)
-        instance = super().update(instance, validated_data)
+
+        instance = super().update(
+            instance,
+            validated_data
+        )
 
         if password:
             instance.set_password(password)
             instance.save(update_fields=["password_hash"])
 
         return instance
+
+
+# ============================================================
+# GATEWAY
+# ============================================================
 
 class GatewaySerializer(serializers.ModelSerializer):
 
@@ -70,7 +87,11 @@ class GatewaySerializer(serializers.ModelSerializer):
         return value.strip()
 
     def validate_status(self, value):
-        allowed_status = ["active", "inactive"]
+
+        allowed_status = [
+            "active",
+            "inactive",
+        ]
 
         if value not in allowed_status:
             raise serializers.ValidationError(
@@ -80,6 +101,9 @@ class GatewaySerializer(serializers.ModelSerializer):
         return value
 
 
+# ============================================================
+# GATEWAY ADMIN
+# ============================================================
 
 class GatewayAdminSerializer(serializers.ModelSerializer):
 
@@ -109,30 +133,36 @@ class GatewayAdminSerializer(serializers.ModelSerializer):
         ]
 
     def create(self, validated_data):
-        password = validated_data.pop("password", None)
+
+        password = validated_data.pop(
+            "password",
+            None
+        )
 
         if not password:
             raise serializers.ValidationError({
                 "password": "Password is required."
             })
 
-        admin = GatewayAdmin(**validated_data)
+        admin = GatewayAdmin(
+            **validated_data
+        )
 
-        # Hash password before saving
         admin.set_password(password)
-
         admin.save()
 
         return admin
 
     def update(self, instance, validated_data):
-        password = validated_data.pop("password", None)
 
-        # Update other fields
+        password = validated_data.pop(
+            "password",
+            None
+        )
+
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
-        # Update password only if provided
         if password:
             instance.set_password(password)
 
@@ -140,6 +170,10 @@ class GatewayAdminSerializer(serializers.ModelSerializer):
 
         return instance
 
+
+# ============================================================
+# MERCHANT
+# ============================================================
 
 class MerchantSerializer(serializers.ModelSerializer):
 
@@ -173,21 +207,32 @@ class MerchantSerializer(serializers.ModelSerializer):
         ]
 
     def create(self, validated_data):
-        password = validated_data.pop("password", None)
+
+        password = validated_data.pop(
+            "password",
+            None
+        )
 
         if not password:
             raise serializers.ValidationError({
                 "password": "Password is required."
             })
 
-        merchant = Merchant(**validated_data)
+        merchant = Merchant(
+            **validated_data
+        )
+
         merchant.set_password(password)
         merchant.save()
 
         return merchant
 
     def update(self, instance, validated_data):
-        password = validated_data.pop("password", None)
+
+        password = validated_data.pop(
+            "password",
+            None
+        )
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
@@ -198,35 +243,263 @@ class MerchantSerializer(serializers.ModelSerializer):
         instance.save()
 
         return instance
+
+
+# ============================================================
+# CUSTOMER
+# ============================================================
+
 class CustomerSerializer(
     HashedPasswordSerializerMixin,
     serializers.ModelSerializer
 ):
+
     class Meta:
         model = Customer
-        fields = [
-            "id",  "name", "phone",
-            "email", "password", "created_at"
-        ]
-        read_only_fields = ["id", "created_at"]
 
+        fields = [
+            "id",
+            "merchant",
+            "name",
+            "phone",
+            "email",
+            "username",
+            "password",
+            "created_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "created_at",
+        ]
+
+
+
+# ============================================================
+# CUSTOMER SIGN UP
+# ============================================================
+
+class CustomerSignupSerializer(serializers.ModelSerializer):
+
+    password = serializers.CharField(
+        write_only=True,
+        min_length=12,
+        required=True
+    )
+
+    confirm_password = serializers.CharField(
+        write_only=True,
+        required=True
+    )
+
+    class Meta:
+        model = Customer
+
+        fields = [
+            "name",
+            "email",
+            "phone",
+            "address",
+            "password",
+            "confirm_password",
+        ]
+
+    def validate_name(self, value):
+
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "Name is required."
+            )
+
+        return value
+
+    def validate_email(self, value):
+
+        value = value.strip().lower()
+
+        if Customer.objects.filter(
+            email=value
+        ).exists():
+
+            raise serializers.ValidationError(
+                "An account with this email already exists."
+            )
+
+        return value
+
+    def validate_phone(self, value):
+
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "Phone number is required."
+            )
+
+        return value
+
+    def validate_address(self, value):
+
+        return value.strip()
+
+    def validate(self, attrs):
+
+        password = attrs.get("password")
+        confirm_password = attrs.get(
+            "confirm_password"
+        )
+
+        if password != confirm_password:
+
+            raise serializers.ValidationError({
+                "confirm_password":
+                    "Passwords do not match."
+            })
+
+        return attrs
+
+    def create(self, validated_data):
+
+        validated_data.pop(
+            "confirm_password"
+        )
+
+        name = validated_data["name"].strip()
+
+        email = validated_data["email"].strip().lower()
+
+        phone = validated_data["phone"].strip()
+
+        address = validated_data.get(
+            "address",
+            ""
+        ).strip()
+
+        # Generate username from email
+        username = email.split("@")[0]
+
+        # Make username unique
+        original_username = username
+        counter = 1
+
+        while Customer.objects.filter(
+            username=username
+        ).exists():
+
+            username = (
+                f"{original_username}{counter}"
+            )
+
+            counter += 1
+
+        customer = Customer(
+            name=name,
+            email=email,
+            phone=phone,
+            address=address,
+            username=username,
+        )
+
+        customer.set_password(
+            validated_data["password"]
+        )
+
+        customer.save()
+
+        return customer
+
+
+# ============================================================
+# CUSTOMER LOGIN
+# ============================================================
+
+class CustomerLoginSerializer(serializers.Serializer):
+
+    email = serializers.EmailField(
+        required=True
+    )
+
+    password = serializers.CharField(
+        write_only=True,
+        required=True
+    )
+
+    def validate(self, attrs):
+
+        email = attrs["email"].strip().lower()
+
+        password = attrs["password"]
+
+        try:
+
+            customer = Customer.objects.get(
+                email=email
+            )
+
+        except Customer.DoesNotExist:
+
+            raise serializers.ValidationError({
+                "email":
+                    "Invalid email or password."
+            })
+
+        if not customer.check_password(
+            password
+        ):
+
+            raise serializers.ValidationError({
+                "email":
+                    "Invalid email or password."
+            })
+
+        attrs["customer"] = customer
+
+        return attrs
+
+
+# ============================================================
+# BANK
+# ============================================================
 
 class BankSerializer(serializers.ModelSerializer):
+
     class Meta:
         model = Bank
-        fields = ["id", "bank_name", "created_at"]
-        read_only_fields = ["id", "created_at"]
 
-class MerchantBankAccountSerializer(serializers.ModelSerializer):
+        fields = [
+            "id",
+            "bank_name",
+            "created_at",
+        ]
 
-    account_number = serializers.CharField(write_only=True)
+        read_only_fields = [
+            "id",
+            "created_at",
+        ]
+
+
+# ============================================================
+# MERCHANT BANK ACCOUNT
+# ============================================================
+
+class MerchantBankAccountSerializer(
+    serializers.ModelSerializer
+):
+
+    account_number = serializers.CharField(
+        write_only=True
+    )
 
     credential = serializers.CharField(
         write_only=True,
         required=True
     )
 
-    account_number_masked = serializers.SerializerMethodField()
+    account_number_masked = (
+        serializers.SerializerMethodField()
+    )
 
     class Meta:
         model = MerchantBankAccount
@@ -244,14 +517,20 @@ class MerchantBankAccountSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
-        read_only_fields = ["id", "created_at"]
+        read_only_fields = [
+            "id",
+            "created_at",
+        ]
 
     def create(self, validated_data):
 
-        credential = validated_data.pop("credential")
+        credential = validated_data.pop(
+            "credential"
+        )
 
-        # Encrypt credential before saving
-        validated_data["credential_encrypted"] = encrypt_credential(
+        validated_data[
+            "credential_encrypted"
+        ] = encrypt_credential(
             credential
         )
 
@@ -259,99 +538,235 @@ class MerchantBankAccountSerializer(serializers.ModelSerializer):
             **validated_data
         )
 
-    def get_account_number_masked(self, obj):
-        return (
-            f"•••• {obj.account_number[-4:]}"
-            if obj.account_number else ""
-        )
-class GatewayBankAccountSerializer(serializers.ModelSerializer):
-    account_number = serializers.CharField(write_only=True)
-    account_number_masked = serializers.SerializerMethodField()
+    def get_account_number_masked(
+        self,
+        obj
+    ):
+
+        if obj.account_number:
+            return (
+                f"•••• "
+                f"{obj.account_number[-4:]}"
+            )
+
+        return ""
+
+
+# ============================================================
+# GATEWAY BANK ACCOUNT
+# ============================================================
+
+class GatewayBankAccountSerializer(
+    serializers.ModelSerializer
+):
+
+    account_number = serializers.CharField(
+        write_only=True
+    )
+
+    account_number_masked = (
+        serializers.SerializerMethodField()
+    )
 
     class Meta:
         model = GatewayBankAccount
+
         fields = [
-            "id", "gateway", "bank", "account_number",
-            "account_number_masked", "currency", "created_at"
+            "id",
+            "gateway",
+            "bank",
+            "account_number",
+            "account_number_masked",
+            "currency",
+            "created_at",
         ]
-        read_only_fields = ["id", "created_at"]
 
-    def get_account_number_masked(self, obj):
-        return (
-            f"•••• {obj.account_number[-4:]}"
-            if obj.account_number else ""
-        )
+        read_only_fields = [
+            "id",
+            "created_at",
+        ]
+
+    def get_account_number_masked(
+        self,
+        obj
+    ):
+
+        if obj.account_number:
+            return (
+                f"•••• "
+                f"{obj.account_number[-4:]}"
+            )
+
+        return ""
 
 
-class PaymentMethodSerializer(serializers.ModelSerializer):
+# ============================================================
+# PAYMENT METHOD
+# ============================================================
+
+class PaymentMethodSerializer(
+    serializers.ModelSerializer
+):
+
     class Meta:
         model = PaymentMethod
-        fields = ["id", "method_name", "status", "created_at"]
-        read_only_fields = ["id", "created_at"]
+
+        fields = [
+            "id",
+            "method_name",
+            "status",
+            "created_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "created_at",
+        ]
 
 
-class OrderItemSerializer(serializers.ModelSerializer):
+# ============================================================
+# ORDER ITEM
+# ============================================================
+
+class OrderItemSerializer(
+    serializers.ModelSerializer
+):
+
     class Meta:
         model = OrderItem
+
         fields = [
-            "id", "item_name", "quantity",
-            "unit_price", "sub_total"
+            "id",
+            "item_name",
+            "quantity",
+            "unit_price",
+            "sub_total",
         ]
-        read_only_fields = ["id", "sub_total"]
+
+        read_only_fields = [
+            "id",
+            "sub_total",
+        ]
 
 
-class CustomerOrderSerializer(serializers.ModelSerializer):
-    items = OrderItemSerializer(many=True, read_only=True)
+# ============================================================
+# CUSTOMER ORDER
+# ============================================================
+
+class CustomerOrderSerializer(
+    serializers.ModelSerializer
+):
+
+    items = OrderItemSerializer(
+        many=True,
+        read_only=True
+    )
 
     class Meta:
         model = CustomerOrder
+
         fields = [
-            "id", "customer", "merchant", "items",
-            "total_amount", "currency",
-            "order_status", "created_at"
+            "id",
+            "customer",
+            "merchant",
+            "items",
+            "total_amount",
+            "currency",
+            "order_status",
+            "created_at",
         ]
+
         read_only_fields = fields
 
 
-class PaymentSerializer(serializers.ModelSerializer):
+# ============================================================
+# PAYMENT
+# ============================================================
+
+class PaymentSerializer(
+    serializers.ModelSerializer
+):
+
     class Meta:
         model = Payment
+
         fields = [
-            "id", "order", "method", "amount",
-            "currency", "payment_status",
-            "settlement_payment", "confirmed_at",
-            "provider_reference", "created_at"
+            "id",
+            "order",
+            "method",
+            "amount",
+            "currency",
+            "payment_status",
+            "settlement_payment",
+            "confirmed_at",
+            "provider_reference",
+            "created_at",
         ]
+
         read_only_fields = fields
 
 
-class TransactionSerializer(serializers.ModelSerializer):
+# ============================================================
+# TRANSACTION
+# ============================================================
+
+class TransactionSerializer(
+    serializers.ModelSerializer
+):
+
     class Meta:
         model = Transaction
+
         fields = [
-            "id", "payment", "bank",
-            "transaction_type", "transaction_status",
-            "transaction_date", "transaction_ref",
-            "created_at"
+            "id",
+            "payment",
+            "bank",
+            "transaction_type",
+            "transaction_status",
+            "transaction_date",
+            "transaction_ref",
+            "created_at",
         ]
+
         read_only_fields = fields
 
 
-class RefundSerializer(serializers.ModelSerializer):
+# ============================================================
+# REFUND
+# ============================================================
+
+class RefundSerializer(
+    serializers.ModelSerializer
+):
+
     class Meta:
         model = Refund
+
         fields = [
-            "id", "payment", "refund_amount",
-            "refund_text", "refund_status", "created_at"
+            "id",
+            "payment",
+            "refund_amount",
+            "refund_text",
+            "refund_status",
+            "created_at",
         ]
+
         read_only_fields = fields
 
 
-class FeeSerializer(serializers.ModelSerializer):
+# ============================================================
+# FEE
+# ============================================================
+
+class FeeSerializer(
+    serializers.ModelSerializer
+):
+
     effective_date = serializers.SerializerMethodField()
 
     class Meta:
         model = Fee
+
         fields = [
             "id",
             "fee_type",
@@ -360,83 +775,158 @@ class FeeSerializer(serializers.ModelSerializer):
             "is_active",
             "created_at",
         ]
-        read_only_fields = ["id", "created_at"]
 
-    def get_effective_date(self, obj):
+        read_only_fields = [
+            "id",
+            "created_at",
+        ]
+
+    def get_effective_date(
+        self,
+        obj
+    ):
+
         if obj.effective_date:
-            return obj.effective_date.date()
+
+            if hasattr(
+                obj.effective_date,
+                "date"
+            ):
+                return obj.effective_date.date()
+
+            return obj.effective_date
+
         return None
 
     def validate_fee_rate(self, value):
+
         if value < 0:
             raise serializers.ValidationError(
                 "Fee rate cannot be negative."
             )
 
         if (
-            self.initial_data.get("fee_type") == "percentage"
+            self.initial_data.get(
+                "fee_type"
+            ) == "percentage"
             and value > 100
         ):
+
             raise serializers.ValidationError(
                 "Percentage fee cannot exceed 100."
             )
 
         return value
 
-class PayoutSerializer(serializers.ModelSerializer):
+
+# ============================================================
+# PAYOUT
+# ============================================================
+
+class PayoutSerializer(
+    serializers.ModelSerializer
+):
+
     class Meta:
         model = Payout
+
         fields = [
-            "id", "merchant", "merchant_account",
-            "period_start", "period_end",
-            "gross_amount", "deduction", "net_amount",
-            "payout_status", "bank_ref", "paid_at", "created_at"
+            "id",
+            "merchant",
+            "merchant_account",
+            "period_start",
+            "period_end",
+            "gross_amount",
+            "deduction",
+            "net_amount",
+            "payout_status",
+            "bank_ref",
+            "paid_at",
+            "created_at",
         ]
+
         read_only_fields = fields
 
 
-class SettlementSerializer(serializers.ModelSerializer):
+# ============================================================
+# SETTLEMENT
+# ============================================================
+
+class SettlementSerializer(
+    serializers.ModelSerializer
+):
+
     class Meta:
         model = Settlement
+
         fields = [
-            "id", "merchant_account", "admin",
-            "total_order_count", "total_amount",
-            "total_fee_amount", "payout_amount",
-            "scheduled_date", "settlement_date",
-            "settlement_status", "transferred_at",
-            "created_at"
+            "id",
+            "merchant_account",
+            "admin",
+            "total_order_count",
+            "total_amount",
+            "total_fee_amount",
+            "payout_amount",
+            "scheduled_date",
+            "settlement_date",
+            "settlement_status",
+            "transferred_at",
+            "created_at",
         ]
+
         read_only_fields = fields
 
 
-class PaymentCreateSerializer(serializers.Serializer):
+# ============================================================
+# CREATE PAYMENT
+# ============================================================
+
+class PaymentCreateSerializer(
+    serializers.Serializer
+):
+
     order_id = serializers.IntegerField()
+
     method_id = serializers.IntegerField()
-    idempotency_key = serializers.CharField(max_length=100)
+
+    idempotency_key = serializers.CharField(
+        max_length=100
+    )
 
     def validate(self, attrs):
+
         try:
+
             order = CustomerOrder.objects.get(
                 id=attrs["order_id"]
             )
+
         except CustomerOrder.DoesNotExist:
+
             raise serializers.ValidationError({
-                "order_id": "Order does not exist."
+                "order_id":
+                    "Order does not exist."
             })
 
         try:
+
             method = PaymentMethod.objects.get(
                 id=attrs["method_id"],
                 status="active"
             )
+
         except PaymentMethod.DoesNotExist:
+
             raise serializers.ValidationError({
-                "method_id": "Payment method is unavailable."
+                "method_id":
+                    "Payment method is unavailable."
             })
 
         if order.order_status != "pending":
+
             raise serializers.ValidationError({
-                "order_id": "This order cannot be paid."
+                "order_id":
+                    "This order cannot be paid."
             })
 
         attrs["order"] = order
@@ -446,34 +936,61 @@ class PaymentCreateSerializer(serializers.Serializer):
 
     @transaction.atomic
     def create(self, validated_data):
-        order = CustomerOrder.objects.select_for_update().get(
-            pk=validated_data["order"].pk
+
+        order = (
+            CustomerOrder.objects
+            .select_for_update()
+            .get(
+                pk=validated_data[
+                    "order"
+                ].pk
+            )
         )
 
         existing = Payment.objects.filter(
-            idempotency_key=validated_data["idempotency_key"]
+            idempotency_key=(
+                validated_data[
+                    "idempotency_key"
+                ]
+            )
         ).first()
 
         if existing:
+
             if (
-                existing.order_id != order.id
-                or existing.method_id != validated_data["method"].id
+                existing.order_id
+                != order.id
+                or existing.method_id
+                != validated_data[
+                    "method"
+                ].id
             ):
+
                 raise serializers.ValidationError({
-                    "idempotency_key": "Key already used for another request."
+                    "idempotency_key":
+                        "Key already used for another request."
                 })
+
             return existing
 
         if order.order_status != "pending":
+
             raise serializers.ValidationError({
-                "order": "Order is no longer payable."
+                "order":
+                    "Order is no longer payable."
             })
 
         return Payment.objects.create(
             order=order,
-            method=validated_data["method"],
+            method=validated_data[
+                "method"
+            ],
             amount=order.total_amount,
             currency=order.currency,
-            idempotency_key=validated_data["idempotency_key"],
+            idempotency_key=(
+                validated_data[
+                    "idempotency_key"
+                ]
+            ),
             payment_status="pending"
         )
