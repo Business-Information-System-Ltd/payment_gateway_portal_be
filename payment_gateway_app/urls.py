@@ -146,7 +146,7 @@ urlpatterns = [
     ),
 
     path(
-        "payments/create/",
+        "customer/payments/create/",
         CreatePaymentAPIView.as_view(),
         name="payment-create",
     ),

@@ -1,3 +1,7 @@
+from .serializers import (
+    # Keep your existing imports.
+    MerchantRegistrationSerializer,
+)
 from django.core.serializers import python
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -77,9 +81,27 @@ class GatewayAdminViewSet(AdminManagedViewSet):
     serializer_class = GatewayAdminSerializer
 
 
+
 class MerchantViewSet(AdminManagedViewSet):
-    queryset = Merchant.objects.select_related("gateway").all()
+
+    queryset = Merchant.objects.select_related(
+        "gateway"
+    ).all().order_by("-created_at")
+
     serializer_class = MerchantSerializer
+
+    def get_permissions(self):
+        if self.action == "create":
+            return [AllowAny()]
+
+        return [IsAdminUser()]
+
+    def get_serializer_class(self):
+        if self.action == "create":
+            return MerchantRegistrationSerializer
+
+        return MerchantSerializer
+
 
 
 class CustomerViewSet(AdminReadOnlyViewSet):
