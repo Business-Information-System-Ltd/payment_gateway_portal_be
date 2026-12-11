@@ -124,6 +124,7 @@ class MerchantLoginAPIView(APIView):
                     "shop_name": merchant.shop_name,
                     "owner_name": merchant.owner_name,
                     "business_name": merchant.business_name,
+                    "phone": merchant.phone,
                     "email": merchant.email,
                     "status": merchant.status,
                 },
