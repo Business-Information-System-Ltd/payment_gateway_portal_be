@@ -82,6 +82,49 @@ class MerchantViewSet(AdminManagedViewSet):
     queryset = Merchant.objects.select_related("gateway").all()
     serializer_class = MerchantSerializer
 
+class MerchantLoginAPIView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = request.data.get("email", "").strip()
+        password = request.data.get("password", "")
+
+        if not email or not password:
+            return Response(
+                {"detail": "Email and password are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        merchant = Merchant.objects.filter(email__iexact=email).first()
+
+        if merchant is None or not merchant.check_password(password):
+            return Response(
+                {"detail": "Invalid email or password."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        token = signing.dumps(
+            {"merchant_id": merchant.id, "type": "merchant"},
+            salt="merchant-auth",
+        )
+
+        return Response(
+            {
+                "message": "Login successful.",
+                "token": token,
+                "merchant": {
+                    "id": merchant.id,
+                    "gateway": merchant.gateway_id,
+                    "shop_name": merchant.shop_name,
+                    "owner_name": merchant.owner_name,
+                    "business_name": merchant.business_name,
+                    "email": merchant.email,
+                    "status": merchant.status,
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
+
 
 class CustomerViewSet(AdminReadOnlyViewSet):
     queryset = Customer.objects.select_related("merchant").all()
@@ -320,3 +363,4 @@ class CustomerLoginAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+    
