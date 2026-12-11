@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     BankViewSet,
     CustomerOrderViewSet,
+    CustomerSignupAPIView,
     CustomerViewSet,
     CustomerSignupAPIView,
     CustomerLoginAPIView,
@@ -12,6 +13,7 @@ from .views import (
     GatewayBankAccountViewSet,
     GatewayViewSet,
     MerchantBankAccountViewSet,
+    MerchantLoginAPIView,
     MerchantViewSet,
     OrderItemViewSet,
     PaymentMethodViewSet,
@@ -125,29 +127,32 @@ router.register(
 
 
 urlpatterns = [
-    path("", include(router.urls)),
-
+     path(
+        "merchants/login/",
+        MerchantLoginAPIView.as_view(),
+        name="merchant-login",
+    ),
     path(
         "health/",
         HealthCheckAPIView.as_view(),
         name="health-check",
     ),
-
     path(
         "customer/signup/",
         CustomerSignupAPIView.as_view(),
         name="customer-signup",
     ),
-
     path(
         "customer/login/",
         CustomerLoginAPIView.as_view(),
         name="customer-login",
     ),
-
     path(
-        "payments/create/",
+        "customer/payments/create/",
         CreatePaymentAPIView.as_view(),
         name="payment-create",
     ),
+
+    # Include the router once, after explicit paths.
+    path("", include(router.urls)),
 ]
