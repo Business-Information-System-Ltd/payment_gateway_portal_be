@@ -245,6 +245,120 @@ class MerchantSerializer(serializers.ModelSerializer):
         return instance
 
 
+
+
+# ============================================================
+# MERCHANT REGISTRATION
+# ============================================================
+
+class MerchantRegistrationSerializer(serializers.ModelSerializer):
+
+    password = serializers.CharField(
+        write_only=True,
+        required=True,
+        min_length=8,
+        trim_whitespace=False,
+    )
+
+    status = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = Merchant
+
+        fields = [
+            "id",
+            "gateway",
+            "shop_name",
+            "owner_name",
+            "business_name",
+            "email",
+            "address",
+            "phone",
+            "company_registration_no",
+            "status",
+            "password",
+            "created_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "status",
+            "created_at",
+        ]
+
+    def validate_gateway(self, value):
+        if value.status != "active":
+            raise serializers.ValidationError(
+                "This gateway is currently inactive."
+            )
+        return value
+
+    def validate_shop_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError(
+                "Shop name is required."
+            )
+        return value
+
+    def validate_owner_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError(
+                "Owner name is required."
+            )
+        return value
+
+    def validate_business_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError(
+                "Business name is required."
+            )
+        return value
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+    def validate_address(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError(
+                "Address is required."
+            )
+        return value
+
+    def validate_phone(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError(
+                "Phone number is required."
+            )
+        return value
+
+    def validate_company_registration_no(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError(
+                "Company registration number is required."
+            )
+        return value
+
+    def create(self, validated_data):
+        password = validated_data.pop("password")
+
+        # Never accept a public status value.
+        merchant = Merchant(
+            **validated_data,
+            status="pending",
+        )
+
+        merchant.set_password(password)
+        merchant.save()
+
+        return merchant
+
+
 # ============================================================
 # CUSTOMER
 # ============================================================
@@ -283,7 +397,7 @@ class CustomerSignupSerializer(serializers.ModelSerializer):
 
     password = serializers.CharField(
         write_only=True,
-        min_length=12,
+        min_length=8,
         required=True
     )
 
