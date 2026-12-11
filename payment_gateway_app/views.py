@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser, AllowAny
 from rest_framework.views import APIView
 from rest_framework import generics, permissions
-
+from rest_framework.permissions import IsAuthenticated
 from django.core import signing
 
 from .models import (
@@ -49,6 +49,12 @@ from .serializers import (
     PaymentCreateSerializer,
 )
 
+from .permissions import (
+    PORTAL_ROLE_CONFIG,
+    IsPortalUser,
+    IsMerchant,
+    IsCustomer,
+)
 
 class AdminReadOnlyViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
@@ -161,82 +167,241 @@ class PaymentMethodViewSet(AdminManagedViewSet):
     serializer_class = PaymentMethodSerializer
 
 
+# class CustomerOrderViewSet(AdminReadOnlyViewSet):
+#     queryset = (
+#         CustomerOrder.objects.select_related(
+#             "customer",
+#             "merchant",
+#         )
+#         .prefetch_related("items")
+#         .order_by("-created_at")
+#     )
+#     serializer_class = CustomerOrderSerializer
 class CustomerOrderViewSet(AdminReadOnlyViewSet):
-    queryset = (
-        CustomerOrder.objects.select_related(
-            "customer",
-            "merchant",
-        )
-        .prefetch_related("items")
-        .order_by("-created_at")
-    )
+    permission_classes = [IsPortalUser]
+
     serializer_class = CustomerOrderSerializer
 
+    def get_queryset(self):
+        user = self.request.user
+
+        queryset = (
+            CustomerOrder.objects.select_related(
+                "customer",
+                "merchant",
+            )
+            .prefetch_related("items")
+            .order_by("-created_at")
+        )
+
+        if user.role == "customer":
+            return queryset.filter(
+                customer_id=user.id
+            )
+
+        if user.role == "merchant":
+            return queryset.filter(
+                merchant_id=user.id
+            )
+
+        return queryset.none()
+
+# class OrderItemViewSet(AdminReadOnlyViewSet):
+#     queryset = OrderItem.objects.select_related("order")
+#     serializer_class = OrderItemSerializer
 
 class OrderItemViewSet(AdminReadOnlyViewSet):
-    queryset = OrderItem.objects.select_related("order")
+    permission_classes = [IsPortalUser]
+
     serializer_class = OrderItemSerializer
 
+    def get_queryset(self):
+        user = self.request.user
 
-class PaymentViewSet(AdminReadOnlyViewSet):
-    queryset = (
-        Payment.objects.select_related(
-            "order",
-            "method",
+        queryset = OrderItem.objects.select_related(
+            "order"
         )
-        .order_by("-created_at")
-    )
+
+        if user.role == "customer":
+            return queryset.filter(
+                order__customer_id=user.id
+            )
+
+        if user.role == "merchant":
+            return queryset.filter(
+                order__merchant_id=user.id
+            )
+
+        return queryset.none()
+    
+# class PaymentViewSet(AdminReadOnlyViewSet):
+#     queryset = (
+#         Payment.objects.select_related(
+#             "order",
+#             "method",
+#         )
+#         .order_by("-created_at")
+#     )
+#     serializer_class = PaymentSerializer
+class PaymentViewSet(AdminReadOnlyViewSet):
+    permission_classes = [IsPortalUser]
+
     serializer_class = PaymentSerializer
 
+    def get_queryset(self):
+        user = self.request.user
+
+        queryset = (
+            Payment.objects.select_related(
+                "order",
+                "method",
+            )
+            .order_by("-created_at")
+        )
+
+        if user.role == "customer":
+            return queryset.filter(
+                order__customer_id=user.id
+            )
+
+        if user.role == "merchant":
+            return queryset.filter(
+                order__merchant_id=user.id
+            )
+
+        return queryset.none()
+
+# class TransactionViewSet(AdminReadOnlyViewSet):
+#     queryset = (
+#         Transaction.objects.select_related(
+#             "payment",
+#             "bank",
+#         )
+#         .order_by("-transaction_date")
+#     )
+#     serializer_class = TransactionSerializer
 
 class TransactionViewSet(AdminReadOnlyViewSet):
-    queryset = (
-        Transaction.objects.select_related(
-            "payment",
-            "bank",
-        )
-        .order_by("-transaction_date")
-    )
+    permission_classes = [IsPortalUser]
+
     serializer_class = TransactionSerializer
 
+    def get_queryset(self):
+        user = self.request.user
 
+        queryset = Transaction.objects.select_related(
+            "payment",
+            "bank",
+        ).order_by("-transaction_date")
+
+        if user.role == "customer":
+            return queryset.filter(
+                payment__order__customer_id=user.id
+            )
+
+        if user.role == "merchant":
+            return queryset.filter(
+                payment__order__merchant_id=user.id
+            )
+
+        return queryset.none()
+
+
+# class RefundViewSet(AdminReadOnlyViewSet):
+#     queryset = (
+#         Refund.objects.select_related("payment")
+#         .order_by("-created_at")
+#     )
+#     serializer_class = RefundSerializer
 class RefundViewSet(AdminReadOnlyViewSet):
-    queryset = (
-        Refund.objects.select_related("payment")
-        .order_by("-created_at")
-    )
+    permission_classes = [IsPortalUser]
+
     serializer_class = RefundSerializer
 
+    def get_queryset(self):
+        user = self.request.user
+
+        queryset = Refund.objects.select_related(
+            "payment"
+        ).order_by("-created_at")
+
+        if user.role == "customer":
+            return queryset.filter(
+                payment__order__customer_id=user.id
+            )
+
+        if user.role == "merchant":
+            return queryset.filter(
+                payment__order__merchant_id=user.id
+            )
+
+        return queryset.none()
 
 class FeeViewSet(AdminManagedViewSet):
     queryset = Fee.objects.all().order_by("-effective_date")
     serializer_class = FeeSerializer
 
 
+# class PayoutViewSet(AdminReadOnlyViewSet):
+#     queryset = (
+#         Payout.objects.select_related(
+#             "merchant",
+#             "merchant_account",
+#             "merchant_account__bank",
+#         )
+#         .order_by("-created_at")
+#     )
+#     serializer_class = PayoutSerializer
+
 class PayoutViewSet(AdminReadOnlyViewSet):
-    queryset = (
-        Payout.objects.select_related(
-            "merchant",
-            "merchant_account",
-            "merchant_account__bank",
-        )
-        .order_by("-created_at")
-    )
+    permission_classes = [IsMerchant]
+
     serializer_class = PayoutSerializer
 
+    def get_queryset(self):
+        user = self.request.user
 
-class SettlementViewSet(AdminReadOnlyViewSet):
-    queryset = (
-        Settlement.objects.select_related(
-            "merchant_account",
-            "merchant_account__merchant",
-            "merchant_account__bank",
-            "admin",
+        return (
+            Payout.objects.select_related(
+                "merchant",
+                "merchant_account",
+                "merchant_account__bank",
+            )
+            .filter(merchant_id=user.id)
+            .order_by("-created_at")
         )
-        .order_by("-created_at")
-    )
+    
+# class SettlementViewSet(AdminReadOnlyViewSet):
+#     queryset = (
+#         Settlement.objects.select_related(
+#             "merchant_account",
+#             "merchant_account__merchant",
+#             "merchant_account__bank",
+#             "admin",
+#         )
+#         .order_by("-created_at")
+#     )
+#     serializer_class = SettlementSerializer
+class SettlementViewSet(AdminReadOnlyViewSet):
+    permission_classes = [IsMerchant]
+
     serializer_class = SettlementSerializer
 
+    def get_queryset(self):
+        user = self.request.user
+
+        return (
+            Settlement.objects.select_related(
+                "merchant_account",
+                "merchant_account__merchant",
+                "merchant_account__bank",
+                "admin",
+            )
+            .filter(
+                merchant_account__merchant_id=user.id
+            )
+            .order_by("-created_at")
+        )
 
 class CreatePaymentAPIView(APIView):
     permission_classes = [IsAdminUser]
@@ -364,3 +529,76 @@ class CustomerLoginAPIView(APIView):
             status=status.HTTP_200_OK,
         )
     
+
+
+class PortalMeAPIView(APIView):
+
+    permission_classes = [IsPortalUser]
+
+    def get(self, request):
+
+        user = request.user
+        account = user.account
+        role = user.role
+
+        role_config = PORTAL_ROLE_CONFIG.get(role)
+
+        if role_config is None:
+            return Response(
+                {
+                    "detail": "Role configuration not found."
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+       
+        if role == "customer":
+
+            profile = {
+                "id": account.id,
+                "name": account.name,
+                "email": account.email,
+                "phone": account.phone,
+                "username": account.username,
+                "address": account.address,
+            }
+
+        elif role == "merchant":
+
+            profile = {
+                "id": account.id,
+                "gateway": account.gateway_id,
+                "shop_name": account.shop_name,
+                "owner_name": account.owner_name,
+                "business_name": account.business_name,
+                "email": account.email,
+                "phone": account.phone,
+                "address": account.address,
+                "status": account.status,
+            }
+
+        else:
+
+            return Response(
+                {
+                    "detail": "Unsupported portal role."
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        return Response(
+            {
+                "success": True,
+
+                "user": {
+                    "id": account.id,
+                    "role": role,
+                    "profile": profile,
+                },
+
+                "menus": role_config["menus"],
+
+                "permissions": role_config["permissions"],
+            },
+            status=status.HTTP_200_OK,
+        )

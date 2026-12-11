@@ -24,6 +24,7 @@ from .views import (
     TransactionViewSet,
     CreatePaymentAPIView,
     HealthCheckAPIView,
+    PortalMeAPIView,
 )
 
 
@@ -152,6 +153,11 @@ urlpatterns = [
         CreatePaymentAPIView.as_view(),
         name="payment-create",
     ),
+    path(
+    "auth/me/",
+    PortalMeAPIView.as_view(),
+    name="portal-me",
+),
 
     # Include the router once, after explicit paths.
     path("", include(router.urls)),
