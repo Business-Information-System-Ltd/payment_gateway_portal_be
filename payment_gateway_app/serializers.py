@@ -775,6 +775,10 @@ class CustomerOrderSerializer(
         many=True,
         read_only=True
     )
+    customer_name = serializers.CharField(
+    source="customer.name",
+    read_only=True,
+)
 
     class Meta:
         model = CustomerOrder

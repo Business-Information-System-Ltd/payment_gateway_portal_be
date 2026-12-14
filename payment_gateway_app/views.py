@@ -7,6 +7,8 @@ from rest_framework.views import APIView
 from rest_framework import generics, permissions
 from rest_framework.permissions import IsAuthenticated
 from django.core import signing
+from .authentication import PortalTokenAuthentication
+from .permissions import IsPortalUser
 
 from .models import (
     Bank,
@@ -179,31 +181,25 @@ class PaymentMethodViewSet(AdminManagedViewSet):
 #     )
 #     serializer_class = CustomerOrderSerializer
 class CustomerOrderViewSet(AdminReadOnlyViewSet):
+    authentication_classes = [PortalTokenAuthentication]
     permission_classes = [IsPortalUser]
-
     serializer_class = CustomerOrderSerializer
 
     def get_queryset(self):
         user = self.request.user
 
         queryset = (
-            CustomerOrder.objects.select_related(
-                "customer",
-                "merchant",
-            )
+            CustomerOrder.objects
+            .select_related("customer", "merchant")
             .prefetch_related("items")
             .order_by("-created_at")
         )
 
         if user.role == "customer":
-            return queryset.filter(
-                customer_id=user.id
-            )
+            return queryset.filter(customer_id=user.id)
 
         if user.role == "merchant":
-            return queryset.filter(
-                merchant_id=user.id
-            )
+            return queryset.filter(merchant_id=user.id)
 
         return queryset.none()
 
