@@ -176,6 +176,7 @@ REST_FRAMEWORK = {
     ],
 
     "DEFAULT_AUTHENTICATION_CLASSES": [
+        "payment_gateway_app.authentication.PortalTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
         "rest_framework.authentication.BasicAuthentication",
     ],
@@ -186,6 +187,7 @@ REST_FRAMEWORK = {
 
     "PAGE_SIZE": 20,
 }
+PORTAL_TOKEN_MAX_AGE = 60 * 60 * 24 * 7
 
 # =====================================================
 # CORS CONFIGURATION
