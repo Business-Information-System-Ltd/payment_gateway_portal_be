@@ -762,16 +762,7 @@ class OrderItemSerializer(
             "sub_total",
         ]
 
-class OrderItemCreateSerializer(serializers.ModelSerializer):
 
-    class Meta:
-        model = OrderItem
-
-        fields = [
-            "item_name",
-            "quantity",
-            "unit_price",
-        ]
 # ============================================================
 # CUSTOMER ORDER
 # ============================================================
@@ -784,33 +775,11 @@ class CustomerOrderSerializer(
         many=True,
         read_only=True
     )
-    customer_name = serializers.CharField(
-    source="customer.name",
-    read_only=True,
-)
+    
 
     class Meta:
         model = CustomerOrder
 
-        fields = [
-            "id",
-            "customer",
-            "customer_name",
-            "merchant",
-            "items",
-            "total_amount",
-            "currency",
-            "order_status",
-            "created_at",
-        ]
-
-        read_only_fields = fields
-
-class CustomerOrderCreateSerializer(serializers.ModelSerializer):
-    items = OrderItemCreateSerializer(many=True)
-
-    class Meta:
-        model = CustomerOrder
         fields = [
             "id",
             "customer",
@@ -822,65 +791,7 @@ class CustomerOrderCreateSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
-        read_only_fields = [
-            "id",
-            "customer",
-            "total_amount",
-            "order_status",
-            "created_at",
-        ]
-
-    def validate(self, attrs):
-        request = self.context["request"]
-
-        if request.user.role != "customer":
-            raise serializers.ValidationError(
-                "Only customers can create orders."
-            )
-
-        merchant = attrs["merchant"]
-
-        if merchant.status != "active":
-            raise serializers.ValidationError({
-                "merchant": "Merchant is not active."
-            })
-
-        if not attrs.get("items"):
-            raise serializers.ValidationError({
-                "items": "At least one item is required."
-            })
-
-        return attrs
-
-    @transaction.atomic
-    def create(self, validated_data):
-        items_data = validated_data.pop("items")
-
-        customer = self.context["request"].user.account
-
-        total_amount = sum(
-            (
-                item["unit_price"] * item["quantity"]
-                for item in items_data
-            ),
-            Decimal("0.00")
-        )
-
-        order = CustomerOrder.objects.create(
-            customer=customer,
-            merchant=validated_data["merchant"],
-            total_amount=total_amount,
-            currency=validated_data.get("currency", "MMK"),
-            order_status="pending",
-        )
-
-        for item_data in items_data:
-            OrderItem.objects.create(
-                order=order,
-                **item_data
-            )
-
-        return order
+        read_only_fields = fields
 
 
 # ============================================================
