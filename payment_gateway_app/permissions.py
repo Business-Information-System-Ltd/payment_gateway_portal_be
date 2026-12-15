@@ -18,6 +18,12 @@ PORTAL_ROLE_CONFIG = {
                 "permission": "customer_dashboard.view",
             },
             {
+                "key": "product_list",
+                "label": "Product List",
+                "route": "/product-list",
+                "permission": "product_list.view",
+            },
+            {
                 "key": "settings",
                 "label": "Settings",
                 "route": "/settings",
