@@ -32,6 +32,7 @@ from .models import (
 from .serializers import (
     BankSerializer,
     CustomerOrderSerializer,
+    CustomerOrderCreateSerializer,
     CustomerSerializer,
     CustomerSignupSerializer,
     CustomerLoginSerializer,
@@ -180,7 +181,8 @@ class PaymentMethodViewSet(AdminManagedViewSet):
 #         .order_by("-created_at")
 #     )
 #     serializer_class = CustomerOrderSerializer
-class CustomerOrderViewSet(AdminReadOnlyViewSet):
+
+class CustomerOrderViewSet(viewsets.ModelViewSet):
     authentication_classes = [PortalTokenAuthentication]
     permission_classes = [IsPortalUser]
     serializer_class = CustomerOrderSerializer
@@ -202,6 +204,13 @@ class CustomerOrderViewSet(AdminReadOnlyViewSet):
             return queryset.filter(merchant_id=user.id)
 
         return queryset.none()
+
+    def get_serializer_class(self):
+        if self.action == "create":
+            return CustomerOrderCreateSerializer
+
+        return CustomerOrderSerializer
+
 
 # class OrderItemViewSet(AdminReadOnlyViewSet):
 #     queryset = OrderItem.objects.select_related("order")
