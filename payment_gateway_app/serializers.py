@@ -795,6 +795,7 @@ class CustomerOrderSerializer(
         fields = [
             "id",
             "customer",
+            "customer_name",
             "merchant",
             "items",
             "total_amount",
