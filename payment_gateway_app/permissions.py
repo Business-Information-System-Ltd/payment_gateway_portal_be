@@ -29,12 +29,19 @@ PORTAL_ROLE_CONFIG = {
                 "route": "/settings",
                 "permission": "settings.view",
             },
+            {
+                "key": "add_to_cart",
+                "label": "Add to Cart",
+                "route": "/add-to-cart",
+                "permission": "add_to_cart.view",
+            },
         ],
 
         "permissions": [
             "dashboard.view",
             "customer_dashboard.view",
             "settings.view",
+            "add_to_cart.view",
         ],
     },
 
