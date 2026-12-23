@@ -1,17 +1,21 @@
-from django.urls import path, include
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
     BankViewSet,
+    CreatePaymentAPIView,
+    CustomerCartAPIView,
+    CustomerCartItemAddAPIView,
+    CustomerCartItemDetailAPIView,
+    CustomerLoginAPIView,
     CustomerOrderViewSet,
     CustomerSignupAPIView,
     CustomerViewSet,
-    CustomerSignupAPIView,
-    CustomerLoginAPIView,
     FeeViewSet,
     GatewayAdminViewSet,
     GatewayBankAccountViewSet,
     GatewayViewSet,
+    HealthCheckAPIView,
     MerchantBankAccountViewSet,
     MerchantLoginAPIView,
     MerchantViewSet,
@@ -19,116 +23,43 @@ from .views import (
     PaymentMethodViewSet,
     PaymentViewSet,
     PayoutViewSet,
+    PortalMeAPIView,
+    ProductViewSet,
     RefundViewSet,
     SettlementViewSet,
     TransactionViewSet,
-    CreatePaymentAPIView,
-    HealthCheckAPIView,
-    PortalMeAPIView,
 )
-
 
 router = DefaultRouter()
 
+router.register("gateways", GatewayViewSet, basename="gateway")
+router.register("gateway-admins", GatewayAdminViewSet, basename="gateway-admin")
+router.register("merchants", MerchantViewSet, basename="merchant")
+router.register("customers", CustomerViewSet, basename="customer")
+router.register("banks", BankViewSet, basename="bank")
 router.register(
-    r"gateways",
-    GatewayViewSet,
-    basename="gateway",
-)
-
-router.register(
-    r"gateway-admins",
-    GatewayAdminViewSet,
-    basename="gateway-admin",
-)
-
-router.register(
-    r"merchants",
-    MerchantViewSet,
-    basename="merchant",
-)
-
-router.register(
-    r"customers",
-    CustomerViewSet,
-    basename="customer",
-)
-
-router.register(
-    r"banks",
-    BankViewSet,
-    basename="bank",
-)
-
-router.register(
-    r"merchant-bank-accounts",
+    "merchant-bank-accounts",
     MerchantBankAccountViewSet,
     basename="merchant-bank-account",
 )
-
 router.register(
-    r"gateway-bank-accounts",
+    "gateway-bank-accounts",
     GatewayBankAccountViewSet,
     basename="gateway-bank-account",
 )
-
-router.register(
-    r"payment-methods",
-    PaymentMethodViewSet,
-    basename="payment-method",
-)
-
-router.register(
-    r"orders",
-    CustomerOrderViewSet,
-    basename="customer-order",
-)
-
-router.register(
-    r"order-items",
-    OrderItemViewSet,
-    basename="order-item",
-)
-
-router.register(
-    r"payments",
-    PaymentViewSet,
-    basename="payment",
-)
-
-router.register(
-    r"transactions",
-    TransactionViewSet,
-    basename="transaction",
-)
-
-router.register(
-    r"refunds",
-    RefundViewSet,
-    basename="refund",
-)
-
-router.register(
-    r"fees",
-    FeeViewSet,
-    basename="fee",
-)
-
-router.register(
-    r"payouts",
-    PayoutViewSet,
-    basename="payout",
-)
-
-router.register(
-    r"settlements",
-    SettlementViewSet,
-    basename="settlement",
-)
-
+router.register("payment-methods", PaymentMethodViewSet, basename="payment-method")
+router.register("orders", CustomerOrderViewSet, basename="customer-order")
+router.register("order-items", OrderItemViewSet, basename="order-item")
+router.register("payments", PaymentViewSet, basename="payment")
+router.register("transactions", TransactionViewSet, basename="transaction")
+router.register("refunds", RefundViewSet, basename="refund")
+router.register("fees", FeeViewSet, basename="fee")
+router.register("payouts", PayoutViewSet, basename="payout")
+router.register("settlements", SettlementViewSet, basename="settlement")
+router.register("products", ProductViewSet, basename="product")
 
 urlpatterns = [
-     path(
+    path(
         "merchants/login/",
         MerchantLoginAPIView.as_view(),
         name="merchant-login",
@@ -154,11 +85,28 @@ urlpatterns = [
         name="payment-create",
     ),
     path(
-    "auth/me/",
-    PortalMeAPIView.as_view(),
-    name="portal-me",
-),
+        "auth/me/",
+        PortalMeAPIView.as_view(),
+        name="portal-me",
+    ),
 
-    # Include the router once, after explicit paths.
+    # Customer cart
+    path(
+        "cart/",
+        CustomerCartAPIView.as_view(),
+        name="customer-cart",
+    ),
+    path(
+        "cart/items/",
+        CustomerCartItemAddAPIView.as_view(),
+        name="customer-cart-item-add",
+    ),
+    path(
+        "cart/items/<int:item_id>/",
+        CustomerCartItemDetailAPIView.as_view(),
+        name="customer-cart-item-detail",
+    ),
+
+    # Include the router once.
     path("", include(router.urls)),
 ]

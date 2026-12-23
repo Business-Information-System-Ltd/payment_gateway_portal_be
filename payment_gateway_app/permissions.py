@@ -58,13 +58,22 @@ PORTAL_ROLE_CONFIG = {
                 "route": "/settlement",
                 "permission": "settlement.view",
             },
+             {
+                "key": "product",
+                "label": "Product",
+                "route": "/product",
+                "permission": "product.view",
+            },
         ],
 
         "permissions": [
             "dashboard.view",
             "customer_order.view",
             "settings.view",
+            
             "settlement.view",
+            "product.view",
+            
         ],
     },
 }

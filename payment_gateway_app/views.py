@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from django.core import signing
 from .authentication import PortalTokenAuthentication
 from .permissions import IsPortalUser
+from rest_framework.permissions import SAFE_METHODS
 
 from .models import (
     Bank,
@@ -27,6 +28,9 @@ from .models import (
     Refund,
     Settlement,
     Transaction,
+    Cart,
+      CartItem,
+        Product,
 )
 
 from .serializers import (
@@ -50,6 +54,10 @@ from .serializers import (
     SettlementSerializer,
     TransactionSerializer,
     PaymentCreateSerializer,
+    CartItemAddSerializer,
+    CartItemQuantitySerializer,
+    CartSerializer,
+    ProductSerializer,
 )
 
 from .permissions import (
@@ -389,26 +397,24 @@ class PayoutViewSet(AdminReadOnlyViewSet):
 #     )
 #     serializer_class = SettlementSerializer
 class SettlementViewSet(AdminReadOnlyViewSet):
+    authentication_classes = [PortalTokenAuthentication]
     permission_classes = [IsMerchant]
-
     serializer_class = SettlementSerializer
 
     def get_queryset(self):
         user = self.request.user
 
         return (
-            Settlement.objects.select_related(
+            Settlement.objects
+            .select_related(
                 "merchant_account",
                 "merchant_account__merchant",
                 "merchant_account__bank",
                 "admin",
             )
-            .filter(
-                merchant_account__merchant_id=user.id
-            )
+            .filter(merchant_account__merchant_id=user.id)
             .order_by("-created_at")
         )
-
 class CreatePaymentAPIView(APIView):
     permission_classes = [IsAdminUser]
 
@@ -608,3 +614,131 @@ class PortalMeAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class ProductViewSet(viewsets.ModelViewSet):
+    authentication_classes = [PortalTokenAuthentication]
+    serializer_class = ProductSerializer
+
+    def get_permissions(self):
+        if self.action in ("list", "retrieve"):
+            return [IsPortalUser()]
+
+        return [IsMerchant()]
+
+    def get_queryset(self):
+        user = self.request.user
+        products = Product.objects.select_related("merchant")
+
+        if user.role == "merchant":
+            return products.filter(merchant_id=user.id)
+
+        if user.role == "customer":
+            merchant_id = getattr(user.account, "merchant_id", None)
+            if merchant_id is None:
+                return products.none()
+
+            return products.filter(
+                merchant_id=merchant_id,
+                is_active=True,
+            )
+
+        return products.none()
+
+    def perform_create(self, serializer):
+        serializer.save(merchant=self.request.user.account)
+
+        
+class CustomerCartAPIView(APIView):
+    authentication_classes = [PortalTokenAuthentication]
+    permission_classes = [IsCustomer]
+
+    def get(self, request):
+        cart, _ = Cart.objects.get_or_create(
+            customer=request.user.account,
+        )
+        cart = Cart.objects.prefetch_related(
+            "items__product",
+        ).get(pk=cart.pk)
+
+        return Response(CartSerializer(cart).data)
+
+
+class CustomerCartItemAddAPIView(APIView):
+    authentication_classes = [PortalTokenAuthentication]
+    permission_classes = [IsCustomer]
+
+    def post(self, request):
+        input_serializer = CartItemAddSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+
+        customer = request.user.account
+        product_id = input_serializer.validated_data["product_id"]
+        quantity = input_serializer.validated_data["quantity"]
+
+        product = get_object_or_404(
+            Product,
+            pk=product_id,
+            merchant_id=customer.merchant_id,
+            is_active=True,
+        )
+
+        cart, _ = Cart.objects.get_or_create(customer=customer)
+
+        cart_item, created = CartItem.objects.get_or_create(
+            cart=cart,
+            product=product,
+            defaults={"quantity": quantity},
+        )
+
+        if not created:
+            cart_item.quantity += quantity
+            cart_item.save(update_fields=["quantity", "updated_at"])
+
+        cart = Cart.objects.prefetch_related(
+            "items__product",
+        ).get(pk=cart.pk)
+
+        return Response(
+            CartSerializer(cart).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class CustomerCartItemDetailAPIView(APIView):
+    authentication_classes = [PortalTokenAuthentication]
+    permission_classes = [IsCustomer]
+
+    def patch(self, request, item_id):
+        input_serializer = CartItemQuantitySerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+
+        cart_item = get_object_or_404(
+            CartItem,
+            pk=item_id,
+            cart__customer_id=request.user.id,
+        )
+
+        cart_item.quantity = input_serializer.validated_data["quantity"]
+        cart_item.save(update_fields=["quantity", "updated_at"])
+
+        cart = Cart.objects.prefetch_related(
+            "items__product",
+        ).get(pk=cart_item.cart_id)
+
+        return Response(CartSerializer(cart).data)
+
+    def delete(self, request, item_id):
+        cart_item = get_object_or_404(
+            CartItem,
+            pk=item_id,
+            cart__customer_id=request.user.id,
+        )
+        cart_id = cart_item.cart_id
+        cart_item.delete()
+
+        cart = Cart.objects.prefetch_related(
+            "items__product",
+        ).get(pk=cart_id)
+
+        return Response(CartSerializer(cart).data)
