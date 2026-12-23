@@ -18,10 +18,22 @@ PORTAL_ROLE_CONFIG = {
                 "permission": "customer_dashboard.view",
             },
             {
+                "key": "product_list",
+                "label": "Product List",
+                "route": "/product-list",
+                "permission": "product_list.view",
+            },
+            {
                 "key": "settings",
                 "label": "Settings",
                 "route": "/settings",
                 "permission": "settings.view",
+            },
+            {
+                "key": "add_to_cart",
+                "label": "Add to Cart",
+                "route": "/add-to-cart",
+                "permission": "add_to_cart.view",
             },
         ],
 
@@ -29,6 +41,7 @@ PORTAL_ROLE_CONFIG = {
             "dashboard.view",
             "customer_dashboard.view",
             "settings.view",
+            "add_to_cart.view",
         ],
     },
 
