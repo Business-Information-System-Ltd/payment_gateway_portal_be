@@ -1,4 +1,5 @@
 from django.core.serializers import python
+from django.shortcuts import get_object_or_404
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -7,8 +8,8 @@ from rest_framework.views import APIView
 from rest_framework import generics, permissions
 from rest_framework.permissions import IsAuthenticated
 from django.core import signing
-from .authentication import PortalTokenAuthentication
-from .permissions import IsPortalUser
+from .authentication import GatewayAdminAuthentication, PortalTokenAuthentication
+from .permissions import IsGatewayAdmin, IsPortalUser
 from rest_framework.permissions import SAFE_METHODS
 
 from .models import (
@@ -34,6 +35,8 @@ from .models import (
 )
 
 from .serializers import (
+    AdminLoginSerializer,
+    AdminWriteSerializer,
     BankSerializer,
     CustomerOrderSerializer,
     CustomerOrderCreateSerializer,
@@ -90,9 +93,83 @@ class GatewayViewSet(AdminManagedViewSet):
     serializer_class = GatewaySerializer
 
 
-class GatewayAdminViewSet(AdminManagedViewSet):
-    queryset = GatewayAdmin.objects.all()
-    serializer_class = GatewayAdminSerializer
+class GatewayAdminViewSet(viewsets.ModelViewSet):
+
+    queryset = GatewayAdmin.objects.select_related("gateway").all()
+
+    authentication_classes = [GatewayAdminAuthentication]
+    permission_classes = [IsGatewayAdmin]
+
+    def get_serializer_class(self):
+
+        if self.action in ["create", "update", "partial_update"]:
+            return AdminWriteSerializer
+
+        return GatewayAdminSerializer
+
+    # ADMIN LOGIN
+    @action(
+        detail=False,
+        methods=["post"],
+        permission_classes=[AllowAny],
+        authentication_classes=[]
+    )
+    def login(self, request):
+
+        serializer = AdminLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        admin = serializer.validated_data["admin"]
+
+        token = signing.dumps(
+            {"admin_id": admin.id},
+            salt="gateway-admin-auth"
+        )
+
+        return Response({
+            "message": "Admin login successful.",
+            "token": token,
+            "admin": GatewayAdminSerializer(admin).data
+        }, status=status.HTTP_200_OK)
+
+    # CURRENT LOGGED-IN ADMIN
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="me"
+    )
+    def me(self, request):
+
+        serializer = GatewayAdminSerializer(request.user)
+
+        return Response({
+            "message": "Admin information retrieved successfully.",
+            "admin": serializer.data
+        })
+
+    # ADMIN LIST
+    def list(self, request, *args, **kwargs):
+
+        queryset = self.filter_queryset(self.get_queryset())
+
+        serializer = self.get_serializer(queryset, many=True)
+
+        return Response({
+            "message": "Admin list retrieved successfully.",
+            "admins": serializer.data
+        })
+
+    # ADMIN DETAIL
+    def retrieve(self, request, *args, **kwargs):
+
+        admin = self.get_object()
+
+        serializer = AdminSerializer(admin)
+
+        return Response({
+            "message": "Admin details retrieved successfully.",
+            "admin": serializer.data
+        })
 
 
 class MerchantViewSet(AdminManagedViewSet):
