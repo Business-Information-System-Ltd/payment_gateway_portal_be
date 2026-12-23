@@ -8,7 +8,7 @@ from rest_framework.authentication import (
 )
 from rest_framework.exceptions import AuthenticationFailed
 
-from .models import Merchant, Customer
+from .models import GatewayAdmin, Merchant, Customer
 
 
 class PortalPrincipal:
@@ -157,3 +157,44 @@ class PortalTokenAuthentication(BaseAuthentication):
 
     def authenticate_header(self, request):
         return "Bearer"
+
+
+
+class GatewayAdminAuthentication(BaseAuthentication):
+
+    def authenticate(self, request):
+
+        auth_header = request.headers.get("Authorization")
+
+        if not auth_header:
+            return None
+
+        parts = auth_header.split()
+
+        if len(parts) != 2 or parts[0].lower() != "bearer":
+            raise AuthenticationFailed("Invalid authorization header.")
+
+        token = parts[1]
+
+        try:
+            data = signing.loads(
+                token,
+                salt="gateway-admin-auth",
+                max_age=60 * 60 * 8  # 8 hours
+            )
+
+            admin = GatewayAdmin.objects.get(
+                id=data["admin_id"],
+                status="active"
+            )
+
+        except (
+            signing.BadSignature,
+            signing.SignatureExpired,
+            GatewayAdmin.DoesNotExist,
+            KeyError,
+            TypeError
+        ):
+            raise AuthenticationFailed("Invalid or expired token.")
+
+        return (admin, token)

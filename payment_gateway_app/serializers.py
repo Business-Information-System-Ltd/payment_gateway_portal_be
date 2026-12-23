@@ -1,5 +1,5 @@
 from decimal import Decimal
-
+from django.contrib.auth.hashers import make_password, check_password
 from django.db import transaction
 
 from rest_framework import serializers
@@ -109,16 +109,29 @@ class GatewaySerializer(serializers.ModelSerializer):
 # ============================================================
 
 class GatewayAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GatewayAdmin
+        fields = [
+            "id",
+            "gateway",
+            "name",
+            "email",
+            "role",
+            "status",
+            "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
 
+
+class AdminWriteSerializer(serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True,
         required=False,
-        min_length=8
+        trim_whitespace=False
     )
 
     class Meta:
         model = GatewayAdmin
-
         fields = [
             "id",
             "gateway",
@@ -127,53 +140,64 @@ class GatewayAdminSerializer(serializers.ModelSerializer):
             "role",
             "status",
             "password",
-            "created_at",
-        ]
-
-        read_only_fields = [
-            "id",
-            "created_at",
         ]
 
     def create(self, validated_data):
-
-        password = validated_data.pop(
-            "password",
-            None
-        )
+        password = validated_data.pop("password", None)
 
         if not password:
             raise serializers.ValidationError({
                 "password": "Password is required."
             })
 
-        admin = GatewayAdmin(
-            **validated_data
-        )
+        validated_data["password_hash"] = make_password(password)
 
-        admin.set_password(password)
-        admin.save()
-
-        return admin
+        return GatewayAdmin.objects.create(**validated_data)
 
     def update(self, instance, validated_data):
-
-        password = validated_data.pop(
-            "password",
-            None
-        )
+        password = validated_data.pop("password", None)
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
         if password:
-            instance.set_password(password)
+            instance.password_hash = make_password(password)
 
         instance.save()
-
         return instance
 
 
+class AdminLoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False
+    )
+
+    def validate(self, attrs):
+        email = attrs.get("email")
+        password = attrs.get("password")
+
+        try:
+            admin = GatewayAdmin.objects.get(email__iexact=email)
+        except GatewayAdmin.DoesNotExist:
+            raise serializers.ValidationError({
+                "email": "Invalid email or password."
+            })
+
+        if admin.status != "active":
+            raise serializers.ValidationError({
+                "status": "Your account is inactive."
+            })
+
+        if not check_password(password, admin.password_hash):
+            raise serializers.ValidationError({
+                "email": "Invalid email or password."
+            })
+
+        attrs["admin"] = admin
+
+        return attrs
 # ============================================================
 # MERCHANT
 # ============================================================
