@@ -10,6 +10,9 @@ from django.core import signing
 from .authentication import PortalTokenAuthentication
 from .permissions import IsPortalUser
 from rest_framework.permissions import SAFE_METHODS
+from .serializers import (
+    CustomerProfileUpdateSerializer,
+)
 
 from .models import (
     Bank,
@@ -37,6 +40,7 @@ from .serializers import (
     BankSerializer,
     CustomerOrderSerializer,
     CustomerOrderCreateSerializer,
+    CustomerProfileUpdateSerializer,
     CustomerSerializer,
     CustomerSignupSerializer,
     CustomerLoginSerializer,
@@ -543,9 +547,14 @@ class CustomerLoginAPIView(APIView):
     
 
 
+
 class PortalMeAPIView(APIView):
 
     permission_classes = [IsPortalUser]
+
+    # ========================================================
+    # GET CUSTOMER / MERCHANT PROFILE
+    # ========================================================
 
     def get(self, request):
 
@@ -563,7 +572,6 @@ class PortalMeAPIView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-       
         if role == "customer":
 
             profile = {
@@ -601,18 +609,66 @@ class PortalMeAPIView(APIView):
         return Response(
             {
                 "success": True,
-
                 "user": {
                     "id": account.id,
                     "role": role,
                     "profile": profile,
                 },
-
                 "menus": role_config["menus"],
-
                 "permissions": role_config["permissions"],
             },
             status=status.HTTP_200_OK,
+        )
+
+    # ========================================================
+    # PATCH CUSTOMER PROFILE
+    # ========================================================
+
+    def patch(self, request):
+
+        user = request.user
+
+        # Only customer can update profile
+        if user.role != "customer":
+            return Response(
+                {
+                    "success": False,
+                    "message": "Only customers can update their profile."
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        customer = user.account
+
+        serializer = CustomerProfileUpdateSerializer(
+            customer,
+            data=request.data,
+            partial=True,
+        )
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response(
+                {
+                    "success": True,
+                    "message": "Profile updated successfully.",
+                    "user": {
+                        "id": customer.id,
+                        "role": "customer",
+                        "profile": serializer.data,
+                    },
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        return Response(
+            {
+                "success": False,
+                "errors": serializer.errors,
+            },
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
 
@@ -634,7 +690,12 @@ class ProductViewSet(viewsets.ModelViewSet):
             return products.filter(merchant_id=user.id)
 
         if user.role == "customer":
-            merchant_id = getattr(user.account, "merchant_id", None)
+            merchant_id = getattr(
+                user.account,
+                "merchant_id",
+                None,
+            )
+
             if merchant_id is None:
                 return products.none()
 

@@ -392,6 +392,7 @@ class CustomerSerializer(
 
 
 
+
 # ============================================================
 # CUSTOMER SIGN UP
 # ============================================================
@@ -494,10 +495,25 @@ class CustomerSignupSerializer(serializers.ModelSerializer):
             ""
         ).strip()
 
-        # Generate username from email
+        # ==========================================
+        # GET DEFAULT MERCHANT (MERCHANT ID = 1)
+        # ==========================================
+
+        try:
+            merchant = Merchant.objects.get(id=1)
+
+        except Merchant.DoesNotExist:
+            raise serializers.ValidationError({
+                "merchant":
+                    "Default Merchant (ID 1) does not exist."
+            })
+
+        # ==========================================
+        # GENERATE USERNAME FROM EMAIL
+        # ==========================================
+
         username = email.split("@")[0]
 
-        # Make username unique
         original_username = username
         counter = 1
 
@@ -511,7 +527,12 @@ class CustomerSignupSerializer(serializers.ModelSerializer):
 
             counter += 1
 
+        # ==========================================
+        # CREATE CUSTOMER
+        # ==========================================
+
         customer = Customer(
+            merchant=merchant,
             name=name,
             email=email,
             phone=phone,
@@ -519,6 +540,7 @@ class CustomerSignupSerializer(serializers.ModelSerializer):
             username=username,
         )
 
+        # Hash password
         customer.set_password(
             validated_data["password"]
         )
@@ -526,6 +548,7 @@ class CustomerSignupSerializer(serializers.ModelSerializer):
         customer.save()
 
         return customer
+
 
 
 # ============================================================
@@ -1299,3 +1322,51 @@ class CartItemAddSerializer(serializers.Serializer):
 
 class CartItemQuantitySerializer(serializers.Serializer):
     quantity = serializers.IntegerField(min_value=1)
+
+
+# ============================================================
+# CUSTOMER PROFILE UPDATE
+# ============================================================
+
+class CustomerProfileUpdateSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Customer
+
+        fields = [
+            "id",
+            "name",
+            "email",
+            "phone",
+            "username",
+            "address",
+        ]
+
+        read_only_fields = [
+            "id",
+            "email",
+            "username",
+        ]
+
+    def validate_name(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "Name is required."
+            )
+
+        return value
+
+    def validate_phone(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "Phone number is required."
+            )
+
+        return value
+
+    def validate_address(self, value):
+        return value.strip()
